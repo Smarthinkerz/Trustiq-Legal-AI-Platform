@@ -186,4 +186,3 @@ To run several instances behind a load balancer, set `RATE_LIMIT_STORE=db` on al
 - [ ] Thawani: run one test payment with Thawani's test keys (test mode) end to end, then one small live payment, before telling firms in Oman about it
 - [ ] Tap: complete merchant onboarding, set `TAP_SECRET_KEY`/`TAP_WEBHOOK_SECRET`, register the webhook URL, and run one live payment end to end
 - [ ] Decide on VAT for subscriptions (`PLATFORM_VAT_PERCENT`) once VAT-registered
-- [ ] Remove legacy files no longer used by the app: `src/renderer.tsx`, `src/services/ai-simple.ts`, `src/services/database.ts`, `public/static/app.js`, `public/static/style.css`, `public/static/test-navigation.js`, `standalone.html`, `vite.config.ts`, `wrangler.jsonc`, `ecosystem.config.cjs`, `.dev.vars`, and the sample `*.txt` files in the repository root
