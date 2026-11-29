@@ -67,6 +67,10 @@ async function createPglite(dataDir?: string): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite')
   const lite = dataDir ? new PGlite(dataDir) : new PGlite()
   await lite.waitReady
+  // PGlite takes the host's time zone. The app computes dates in UTC (as managed Postgres does by
+  // default), so pin the session to UTC; otherwise CURRENT_DATE runs a day ahead of the app every
+  // evening on a Gulf host and new records fall outside "today".
+  await lite.exec(`SET TIME ZONE 'UTC'`)
   const normalize = (rows: any[]) => rows.map((r) => {
     for (const k of Object.keys(r)) {
       if (typeof r[k] === 'bigint') r[k] = Number(r[k])
