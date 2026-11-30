@@ -7,6 +7,7 @@ import { DOC_TYPE_IDS } from '../services/reference'
 import { assertCanCreateDocument } from '../services/usage'
 import { assertDocRefs, insertDocument } from './documents'
 import { clientConflicts, findConflicts } from '../services/conflicts'
+import { zoneFor } from '../services/hearings'
 
 const workspaceRoutes = new Hono<AppEnv>()
 
@@ -157,7 +158,9 @@ workspaceRoutes.post('/templates/:id/generate', jsonBody(z.object({
   const client = clientId ? await db.one('SELECT * FROM clients WHERE id = $1 AND org_id = $2', [clientId, org.id]) : null
   if (b.client_id && !client) throw badRequest('Selected client does not exist.')
   const firm = await db.one('SELECT firm_name, firm_name_ar, address, phone, email FROM branding WHERE org_id = $1', [org.id])
-  const today = new Intl.DateTimeFormat(t.language === 'ar' ? 'ar-OM-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
+  // Today where the matter is heard (or the firm's home jurisdiction), not the server's UTC date.
+  const zone = zoneFor(kase?.jurisdiction ?? org.default_jurisdiction)
+  const today = new Intl.DateTimeFormat(t.language === 'ar' ? 'ar-OM-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: zone }).format(new Date())
   const content = mergeTemplate(t.content, {
     'firm.name': firm?.firm_name ?? org.name, 'firm.name_ar': firm?.firm_name_ar, 'firm.address': firm?.address, 'firm.phone': firm?.phone, 'firm.email': firm?.email,
     'client.name': client?.name, 'client.name_ar': client?.name_ar, 'client.id_number': client?.id_number, 'client.email': client?.email,
