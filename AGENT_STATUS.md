@@ -2,7 +2,38 @@
 
 ## Run 2026-11-30 (second run of the day, Muscat, UTC+4)
 - Started: 2026-11-30 05:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-11-30 05:58 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (03d5d48): npm ci, typecheck, CSS build and full suite all pass (73 files, 342 tests); npm audit 0. The repo has no lint script.
+- Public copy: landing pages (src/landing.ts), page titles, API docs, legal pages and the English app strings (public/static/app/locales/en.js) for dash characters and British spellings.
+- Uses of new Date().toISOString().slice(0, 10) in src (53). Most format stored DATE columns and are correct with the database in UTC; a handful meant "today" for people or the AI.
+
+### Fixed and merged (merge commits, CI green)
+- #92 American English and no dash characters in customer facing copy: landing (English and Arabic), page titles (now "Name | TrustiqLegal"), /developers, and every English app string. Proper names (Ministry of Labour, arbitration centres) kept. New test: test/public-copy.test.ts.
+- #93 Gulf date for "today": AI lead intake prompt, lead reply notes, AI verification as_of (website writer, playbook review, client update drafts) and export file names. Shared helper src/lib/dates.ts. Daily digest email drops dash separators and says Trade license. New test: test/gulf-today.test.ts.
+- Main now (96f6f0f): 75 test files, 347 tests passing, typecheck clean.
+
+### Verified live
+- NOT verified. The workspace network blocks app.trustiqlegal.com (proxy 502) and the web fetch permission was not answered. GitHub CLI token in this workspace is invalid, so deployment records were not checked this run. Last run found the Railway deployment inactive since 2026-11-15.
+
+### Open pull requests
+- None from this agent.
+
+### Needs Fathi
+- Hosting: unchanged from the previous run. Railway production appears stopped; decide whether to restore it or move hosting. Not touched.
+- .dev.vars remains in git history (removed from the tree in #91); rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" (depends on the AI provider terms and DPA) and "Set up your firm in two minutes" on the landing page.
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if it is back, verify /health, /ready, /, /app, /developers and the landing pages, and revert at once if anything is broken.
+2. Server side English copy still has British spellings and dashes: email bodies and generated documents (src/services/poa.ts "authorised", invoice line descriptions in src/routes/billing.ts, export.ts empty markers, case brief bullets). Invoice text is payments adjacent: review carefully, keep tests updated.
+3. Table empty markers in the app views use an em dash; decide on a replacement (for example "None") and apply consistently.
+4. Reports default date range (src/routes/reports.ts) still uses the UTC date; consider gulfToday with a test around 00:00 to 04:00 Muscat.
+5. Missing route tests: admin, branding, firms, org, subscription, tasks, workspace have no dedicated test file; add focused auth and behavior tests (admin access first).
+6. Clean up stale remote branches (sandbox/*, railway/*) only if Fathi approves.
 
 ## Run 2026-11-30 (Muscat, UTC+4)
 - Started: 2026-11-30 00:19 Muscat
