@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { audit, auth, requireRole, type AppEnv, type Ctx } from '../context'
 import { badRequest, HttpError, tooMany } from '../lib/errors'
 import { jsonBody, queryParams } from '../lib/http'
+import { gulfToday } from '../lib/dates'
 import { matterFinancials } from '../services/matter-finance'
 import { parseJsonObject } from '../services/legal-prompts'
 import { checkSummaryFigures, insightsMessages, normalizeSummary, practiceInsights, toCsv } from '../services/practice-insights'
@@ -19,8 +20,9 @@ reportsRoutes.get('/', queryParams(z.object({ from: isoDate.optional(), to: isoD
   const { org } = auth(c)
   const { db } = c.get('deps')
   const q = c.req.valid('query')
-  const to = q.to ?? new Date().toISOString().slice(0, 10)
-  const from = q.from ?? new Date(Date.now() - 90 * 86400_000).toISOString().slice(0, 10)
+  // Default period ends on today's Gulf date, so work dated today is included after midnight Muscat.
+  const to = q.to ?? gulfToday()
+  const from = q.from ?? new Date(Date.parse(to) - 90 * 86400_000).toISOString().slice(0, 10)
   const p = [org.id, from, to]
 
   const [byUser, byCase, invoiceTotals, aging, casesByMonth, byArea, byStatus, ai] = await Promise.all([
@@ -79,7 +81,7 @@ reportsRoutes.get('/matters', queryParams(z.object({ include_closed: z.enum(['tr
 
 const periodSchema = z.object({ from: isoDate.optional(), to: isoDate.optional() })
 function period(q: { from?: string; to?: string }) {
-  const to = q.to ?? new Date().toISOString().slice(0, 10)
+  const to = q.to ?? gulfToday()
   const from = q.from ?? new Date(Date.parse(to) - 89 * 86400_000).toISOString().slice(0, 10)
   if (from > to) throw badRequest('The start date must be before the end date.')
   if (Date.parse(to) - Date.parse(from) > 3 * 366 * 86400_000) throw badRequest('Choose a period of three years or less.')
