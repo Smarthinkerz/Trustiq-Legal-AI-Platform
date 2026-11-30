@@ -9,6 +9,7 @@ import { parseJsonObject } from '../services/legal-prompts'
 import { CLAUSE_CATEGORIES, CLAUSE_LIMIT, normalizeReview, scoreReview, reviewMessages, RULE_LIMIT, SEVERITIES, STARTER_CLAUSES, STARTER_RULES, type Rule } from '../services/playbook'
 import { jurisdictionName } from '../services/reference'
 import { assertCanUseAi, recordAiUsage } from '../services/usage'
+import { gulfToday } from '../lib/dates'
 
 // The firm's negotiation playbook, and AI review of a contract against it.
 const ruleFields = {
@@ -198,7 +199,7 @@ playbookRoutes.post('/review', jsonBody(z.object({
       [org.id, doc.id, doc.version, b.language, actingFor, JSON.stringify(result), out.model, user.id])
     await recordAiUsage(q, org.id, user.id, 'playbook_review', out)
     await logAiUse(q, { orgId: org.id, userId: user.id, feature: 'playbook_review', model: out.model, documentId: doc.id, prompt: `Playbook review of ${doc.title}`, output: out.text,
-      verification: { status: quotesRemoved || truncated ? 'passed_with_warnings' : 'passed', errors: 0, warnings: quotesRemoved + (truncated ? 1 : 0), citations: 0, as_of: new Date().toISOString().slice(0, 10), checked_at: new Date().toISOString(),
+      verification: { status: quotesRemoved || truncated ? 'passed_with_warnings' : 'passed', errors: 0, warnings: quotesRemoved + (truncated ? 1 : 0), citations: 0, as_of: gulfToday(), checked_at: new Date().toISOString(),
         checks: [
           ...(quotesRemoved ? [{ kind: 'quote' as const, severity: 'warning' as const, ok: false, code: 'quote_not_found', detail: `${quotesRemoved} quoted clause(s) were not found in the contract and were removed.` }] : []),
           ...(truncated ? [{ kind: 'quote' as const, severity: 'warning' as const, ok: false, code: 'truncated', detail: 'The contract is longer than the part reviewed.' }] : [])

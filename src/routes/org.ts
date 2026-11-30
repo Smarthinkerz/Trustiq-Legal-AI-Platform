@@ -9,6 +9,7 @@ import { CURRENCIES, JURISDICTION_CODES } from '../services/reference'
 import { usageThisMonth } from '../services/usage'
 import { API_KEY_PREFIX } from '../middleware/session'
 import { randomBytes } from 'node:crypto'
+import { gulfToday } from '../lib/dates'
 
 const INVITE_DAYS = 7
 const LOGO_MAX_BYTES = 1024 * 1024
@@ -257,7 +258,7 @@ orgRoutes.get('/export', async (c) => {
     ai_messages: await q('SELECT * FROM ai_messages WHERE org_id = $1')
   }
   await audit(c, 'org.exported', 'organization', org.id)
-  c.header('content-disposition', `attachment; filename="trustiqlegal-export-${new Date().toISOString().slice(0, 10)}.json"`)
+  c.header('content-disposition', `attachment; filename="trustiqlegal-export-${gulfToday()}.json"`)
   return c.json(data)
 })
 

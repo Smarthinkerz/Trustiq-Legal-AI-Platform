@@ -8,8 +8,7 @@ import type { VerifySource } from './verify'
 
 export type GroundedSource = VerifySource & PromptSource
 
-// Today in the Gulf (UTC+4 covers Oman and the UAE; the others are UTC+3, so the date rarely differs).
-export const gulfToday = () => new Date(Date.now() + 4 * 3600_000).toISOString().slice(0, 10)
+export { gulfToday } from '../lib/dates'
 
 export const allowedJurisdictions = (jurisdiction: string) => (isGcc(jurisdiction) ? [jurisdiction, 'gcc'] : [jurisdiction])
 

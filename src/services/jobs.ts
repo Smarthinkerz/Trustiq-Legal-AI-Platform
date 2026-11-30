@@ -102,19 +102,19 @@ export async function runDailyDigest(db: Db, mailer: Mailer, config: Config, log
     const lines: string[] = [ar ? `مرحباً ${user.name}،` : `Hello ${user.name},`, '']
     if (events.length) {
       lines.push(ar ? 'المواعيد القادمة (خلال يومين):' : 'Coming up in the next two days:')
-      for (const e of events) lines.push(`• ${fmt(new Date(e.starts_at), e.all_day)} – ${e.title}${e.reference ? ` (${e.reference})` : ''}${e.location ? ` @ ${e.location}` : ''}`)
+      for (const e of events) lines.push(`• ${fmt(new Date(e.starts_at), e.all_day)}: ${e.title}${e.reference ? ` (${e.reference})` : ''}${e.location ? ` @ ${e.location}` : ''}`)
       lines.push('')
     }
     if (tasks.length) {
       lines.push(ar ? 'المهام المستحقة أو المتأخرة:' : 'Tasks due or overdue:')
-      for (const t of tasks) lines.push(`• ${new Date(t.due_date).toISOString().slice(0, 10)} – ${t.title}${t.reference ? ` (${t.reference})` : ''}`)
+      for (const t of tasks) lines.push(`• ${new Date(t.due_date).toISOString().slice(0, 10)}: ${t.title}${t.reference ? ` (${t.reference})` : ''}`)
       lines.push('')
     }
     if (credentials.length) {
       lines.push(ar ? 'وكالات ووثائق هوية تنتهي قريباً أو انتهت:' : 'Powers of attorney and IDs expiring or expired:')
       for (const x of credentials) {
         const when = x.days_left < 0 ? (ar ? `انتهت منذ ${-x.days_left} يوم` : `expired ${-x.days_left} days ago`) : x.days_left === 0 ? (ar ? 'تنتهي اليوم' : 'expires today') : (ar ? `تنتهي خلال ${x.days_left} يوم` : `expires in ${x.days_left} days`)
-        lines.push(`• ${x.client_name} – ${x.label || KIND_LABELS[x.kind as keyof typeof KIND_LABELS]?.[ar ? 1 : 0]} (${x.expires_on}, ${when})`)
+        lines.push(`• ${x.client_name}: ${x.label || KIND_LABELS[x.kind as keyof typeof KIND_LABELS]?.[ar ? 1 : 0]} (${x.expires_on}, ${when})`)
       }
       lines.push('')
     }

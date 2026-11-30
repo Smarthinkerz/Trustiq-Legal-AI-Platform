@@ -12,6 +12,7 @@ import { datesIn } from '../services/ai-guard'
 import { logAiUse } from '../services/ai-log'
 import { caseActivity } from './cases'
 import { caseUpdateWhatsApp, sendCaseUpdateWhatsApp, type CaseUpdateWa } from '../services/whatsapp'
+import { gulfToday } from '../lib/dates'
 
 // Client updates on a matter: drafts (AI or by hand), then published to the portal.
 const clientUpdateRoutes = new Hono<AppEnv>()
@@ -134,7 +135,7 @@ clientUpdateRoutes.post('/case/:id/draft', jsonBody(z.object({
       `INSERT INTO case_updates (org_id, case_id, language, title, body, ai_drafted, created_by) VALUES ($1, $2, $3, $4, $5, true, $6) RETURNING id`,
       [org.id, k.id, language, title, draft.body, user.id])
     await logAiUse(q, { orgId: org.id, userId: user.id, feature: 'client_update', model: result.model, caseId: k.id, prompt: b.points ? `Client update. Points: ${b.points}` : 'Client update',
-      output: `${title}\n\n${draft.body}`, verification: { status: 'passed', errors: 0, warnings: 0, citations: 0, as_of: new Date().toISOString().slice(0, 10), checked_at: new Date().toISOString(),
+      output: `${title}\n\n${draft.body}`, verification: { status: 'passed', errors: 0, warnings: 0, citations: 0, as_of: gulfToday(), checked_at: new Date().toISOString(),
         checks: [{ kind: 'quote', severity: 'info', ok: true, code: 'dates_in_record', detail: 'Every date in the draft is in the matter record or the lawyer\'s points.' }] } })
     return row.id as string
   })

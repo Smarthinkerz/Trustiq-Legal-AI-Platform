@@ -105,6 +105,6 @@ export const KIND_LABELS: Record<CredentialKind, [string, string]> = {
   passport: ['Passport', 'جواز السفر'],
   residence: ['Residence card', 'بطاقة الإقامة'],
   commercial_registration: ['Commercial registration', 'السجل التجاري'],
-  trade_licence: ['Trade licence', 'الرخصة التجارية'],
+  trade_licence: ['Trade license', 'الرخصة التجارية'],
   other: ['Document', 'مستند']
 }
