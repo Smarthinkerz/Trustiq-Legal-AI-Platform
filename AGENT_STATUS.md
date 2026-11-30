@@ -15,7 +15,7 @@
 - #95 Reports default period ends on gulfToday() for /api/reports and /api/reports/insights. New test: test/reports-period.test.ts (clock pinned to 01:30 Muscat).
 - #96 Tests for tasks routes: lifecycle, checklist, firm isolation. New test: test/tasks.test.ts.
 - #97 American spelling in server generated English (import warnings, checklists, company roles and filings, POA text, playbook, help, compare error). "Cheques" kept as the Gulf banking term. Guard added to test/public-copy.test.ts.
-- Main now 5fdccbb. CI on main was still running at report time (each PR passed CI on its own).
+- Main now 5fdccbb. CI on main passed.
 
 ### Verified live
 - NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (proxy 502, host down). Latest GitHub deployment record is still 2026-10-19 (status inactive since 2026-11-15); these merges triggered no deployment.
@@ -32,11 +32,10 @@
 - Decide the empty value marker in app tables (currently an em dash in about 67 places): keep it, or replace with a word such as "None" or "Not set".
 
 ### Next steps for the next run
-1. Confirm CI on main 5fdccbb passed; if not, fix or revert at once.
-2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /developers and landing pages.
-3. More missing route tests: workspace (templates, conflicts, search isolation), branding, firms, org (invites, members, API keys), subscription (read only checks, no payments code changes).
-4. Remaining dash characters in server generated English: email bodies and documents (src/services/export.ts, signatures.ts, document-requests.ts, matter-finance.ts, roll.ts). Invoice text is payments adjacent: review only.
-5. Apply the empty marker decision once Fathi answers.
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /developers and landing pages.
+2. More missing route tests: workspace (templates, conflicts, search isolation), branding, firms, org (invites, members, API keys), subscription (read only checks, no payments code changes).
+3. Remaining dash characters in server generated English: email bodies and documents (src/services/export.ts, signatures.ts, document-requests.ts, matter-finance.ts, roll.ts). Invoice text is payments adjacent: review only.
+4. Apply the empty marker decision once Fathi answers.
 6. Clean up stale remote branches (sandbox/*, railway/*) only if Fathi approves.
 
 
