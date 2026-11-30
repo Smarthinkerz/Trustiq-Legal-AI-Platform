@@ -149,7 +149,7 @@ orgRoutes.delete('/invites/:handle', async (c) => {
 
 // ---- Branding ----
 
-const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex colour such as #1a365d')
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a hex color such as #1a365d')
 
 orgRoutes.get('/branding', async (c) => {
   const { org } = auth(c)
