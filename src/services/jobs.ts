@@ -98,7 +98,7 @@ export async function runDailyDigest(db: Db, mailer: Mailer, config: Config, log
     if (!events.length && !tasks.length && !credentials.length) continue
     const ar = user.locale === 'ar'
     const fmt = (d: Date, allDay: boolean) => new Intl.DateTimeFormat(ar ? 'ar-OM-u-nu-latn' : 'en-GB',
-      allDay ? { weekday: 'short', day: 'numeric', month: 'short' } : { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Muscat' }).format(d)
+      allDay ? { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' } : { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Muscat' }).format(d)
     const lines: string[] = [ar ? `مرحباً ${user.name}،` : `Hello ${user.name},`, '']
     if (events.length) {
       lines.push(ar ? 'المواعيد القادمة (خلال يومين):' : 'Coming up in the next two days:')
