@@ -5,7 +5,8 @@ import { z } from 'zod'
 import QRCode from 'qrcode'
 import { audit, auth, clientIp, type AppEnv, type Ctx } from '../context'
 import { DUMMY_HASH, hashPassword, hashToken, newToken, verifyPassword } from '../lib/crypto'
-import { badRequest, conflict, HttpError, tooMany, unauthorized } from '../lib/errors'
+import { badRequest, conflict, forbidden, HttpError, tooMany, unauthorized } from '../lib/errors'
+import { isPlatformAdmin, isPlatformAdminEmail } from '../lib/platform-admin'
 import { jsonBody } from '../lib/http'
 import { planOf, subscriptionExpired, TRIAL_DAYS, trialExpired } from '../lib/plans'
 import { newRecoveryCodes, newTotpSecret, otpauthUri, verifyTotp } from '../lib/totp'
@@ -53,7 +54,7 @@ export async function mePayload(c: Ctx) {
     demo: org.is_demo ? await demoInfo(db, org.id) : null,
     limits: { max_upload_mb: Math.round(c.get('deps').config.maxUploadBytes / 1048576), max_video_mb: Math.round(c.get('deps').config.maxVideoBytes / 1048576) },
     prices,
-    is_platform_admin: user.role !== 'client' && config.platformAdminEmails.includes(user.email.toLowerCase()),
+    is_platform_admin: isPlatformAdmin(config, user),
     support_email: config.supportEmail,
     sales_email: config.salesEmail
   }
@@ -332,6 +333,8 @@ authRoutes.post('/accept-invite', jsonBody(z.object({ token: z.string().min(20).
         [hashToken(body.token)]
       )
       if (!t) return null
+      // Invites made before this check existed must not create an account under a platform admin address.
+      if (isPlatformAdminEmail(c.get('deps').config, t.email)) throw forbidden('This invitation cannot be used. Register your own account instead.')
       const u = await q.one(
         'INSERT INTO users (org_id, email, name, password_hash, role, locale, client_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
         [t.org_id, t.email, body.name, hash, t.role, body.locale, t.client_id]

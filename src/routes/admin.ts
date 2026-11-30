@@ -5,6 +5,7 @@ import { badRequest, forbidden, notFound } from '../lib/errors'
 import { jsonBody, likePattern, pageSchema, paged, queryParams, uuidParam } from '../lib/http'
 import { AI_PACK_REQUESTS, PRICES } from '../../public/static/site/firm-pricing.js'
 import { PLANS } from '../lib/plans'
+import { isPlatformAdmin } from '../lib/platform-admin'
 import { GCC_EVAL_CASES } from '../services/legal-eval-cases'
 import { runLegalEval } from '../services/legal-eval'
 
@@ -14,7 +15,7 @@ const adminRoutes = new Hono<AppEnv>()
 
 adminRoutes.use(async (c, next) => {
   const { user } = auth(c)
-  if (!c.get('deps').config.platformAdminEmails.includes(user.email.toLowerCase())) throw forbidden()
+  if (!isPlatformAdmin(c.get('deps').config, user)) throw forbidden()
   await next()
 })
 

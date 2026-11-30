@@ -146,7 +146,7 @@ Saudi e-invoicing (ZATCA): issued invoices of Saudi firms (jurisdiction KSA or c
 1. Add a **PostgreSQL** service to the project and reference its `DATABASE_URL` from the app service.
 2. Set `NODE_ENV=production`, `APP_URL`, `OPENAI_API_KEY`, SMTP variables and `PLATFORM_ADMIN_EMAILS`.
 3. Deploy. `railway.json` runs `npm ci && npm run build`, starts with `npm start`, and health-checks `/ready`.
-4. Register the first firm at `/app#/register` using an email listed in `PLATFORM_ADMIN_EMAILS` to get the admin console.
+4. Register the first firm at `/app#/register` using an email listed in `PLATFORM_ADMIN_EMAILS` to get the admin console. Register every listed address yourself right after deploying: firms cannot invite a listed address, and client portal users never get the console.
 
 A `Dockerfile` is included for other hosts. Health endpoints: `/health` (liveness) and `/ready` (database check).
 

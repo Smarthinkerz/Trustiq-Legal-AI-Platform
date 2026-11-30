@@ -10,6 +10,7 @@ import { usageThisMonth } from '../services/usage'
 import { API_KEY_PREFIX } from '../middleware/session'
 import { randomBytes } from 'node:crypto'
 import { gulfToday } from '../lib/dates'
+import { isPlatformAdminEmail } from '../lib/platform-admin'
 
 const INVITE_DAYS = 7
 const LOGO_MAX_BYTES = 1024 * 1024
@@ -106,6 +107,7 @@ orgRoutes.post('/invites', jsonBody(z.object({
   const { user, org } = auth(c)
   const { email, role } = c.req.valid('json')
   const { db, mailer, config, log } = c.get('deps')
+  if (isPlatformAdminEmail(config, email)) throw forbidden('This email address cannot be invited. Ask the person to register their own account.')
   if (await db.one('SELECT 1 FROM users WHERE lower(email) = $1', [email])) throw conflict('A user with this email already exists.')
   await db.query(`DELETE FROM auth_tokens WHERE org_id = $1 AND kind = 'invite' AND lower(email) = $2 AND used_at IS NULL`, [org.id, email])
   await assertSeatAvailable(db, org.id, role)
