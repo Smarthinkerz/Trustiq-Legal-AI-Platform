@@ -75,7 +75,7 @@ compareRoutes.post('/summary', jsonBody(pair.extend({ language: z.enum(['en', 'a
   const deps = c.get('deps')
   const { db, ai } = deps
   const { left, right, result } = await run(db, org.id, b)
-  if (result.stats.identical) throw badRequest('The two texts are identical; there is nothing to summarise.')
+  if (result.stats.identical) throw badRequest('The two texts are identical; there is nothing to summarize.')
   const r = deps.limiters.ai.take(user.id)
   if (!r.ok) throw tooMany('You are sending AI requests too quickly. Please wait a moment.')
   await assertCanUseAi(db, org)
