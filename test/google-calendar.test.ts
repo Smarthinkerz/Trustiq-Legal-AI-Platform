@@ -81,7 +81,11 @@ describe('secret box', () => {
     expect(sealed).not.toContain('refresh-token')
     expect(open(sealed, 'k1')).toBe('refresh-token')
     expect(open(sealed, 'k2')).toBeNull()
-    expect(open(sealed.slice(0, -2) + 'AA', 'k1')).toBeNull()
+    // Flip one bit of the ciphertext, so the sealed value is always altered (editing base64 text can hit padding bits).
+    const parts = sealed.split('.')
+    const ct = Buffer.from(parts[3]!, 'base64url')
+    ct[0] = ct[0]! ^ 1
+    expect(open([...parts.slice(0, 3), ct.toString('base64url')].join('.'), 'k1')).toBeNull()
   })
 })
 
