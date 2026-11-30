@@ -16,6 +16,7 @@ import { JURISDICTION_CODES, PRACTICE_AREA_IDS } from '../services/reference'
 import { assertCanOpenCase, assertCanUseAi, recordAiUsage } from '../services/usage'
 import { normalizeWriterResult, RESERVED_SLUGS, SLUG_RE, slugify, WRITER_ACTIONS, writerMessages } from '../services/website'
 import { caseActivity } from './cases'
+import { gulfToday } from '../lib/dates'
 
 const LEAD_STATUSES = ['new', 'contacted', 'converted', 'declined'] as const
 const email = z.string().trim().email().max(254).nullish().or(z.literal('')).transform((v) => v || null)
@@ -346,7 +347,7 @@ websiteRoutes.post('/writer', jsonBody(z.object({
     if (typeof out[k] === 'string') { const r = await markUnverifiedLaw(db, org.id, out[k]); out[k] = r.text; marked += r.marked }
   }
   await logAiUse(db, { orgId: org.id, userId: user.id, feature: 'blog_writer', model: result.model, prompt: `${b.action}: ${b.topic ?? b.title ?? ''}`, output: JSON.stringify(out),
-    verification: { status: marked ? 'passed_with_warnings' : 'unverified', errors: 0, warnings: marked, citations: 0, as_of: new Date().toISOString().slice(0, 10), checked_at: new Date().toISOString(),
+    verification: { status: marked ? 'passed_with_warnings' : 'unverified', errors: 0, warnings: marked, citations: 0, as_of: gulfToday(), checked_at: new Date().toISOString(),
       checks: marked ? [{ kind: 'law_reference', severity: 'warning', ok: false, code: 'law_marked_verify', detail: `${marked} law reference(s) not found in the library were marked [verify].` }] : [] } })
   return c.json({ result: out, ai_assisted: true, verify_marks: marked })
 })
@@ -454,7 +455,7 @@ websiteRoutes.post('/leads/:id/reply', jsonBody(z.object({
     log.warn('lead reply failed', { err })
     throw unavailable('email_failed', 'The email could not be sent. Please try again.')
   }
-  const note = `${new Date().toISOString().slice(0, 10)} – ${user.name} emailed: ${b.subject}`
+  const note = `${gulfToday()}: ${user.name} emailed: ${b.subject}`
   const updated = await db.one(
     `UPDATE leads SET replied_at = now(), status = CASE WHEN status = 'new' THEN 'contacted' ELSE status END, handled_by = coalesce(handled_by, $3),
             notes = CASE WHEN notes IS NULL OR notes = '' THEN $4 ELSE notes || E'\n' || $4 END, updated_at = now()

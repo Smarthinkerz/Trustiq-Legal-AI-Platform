@@ -1,0 +1,4 @@
+// Today in the Gulf (UTC+4 covers Oman and the UAE; the others are UTC+3, so the date rarely differs).
+// Use this, not new Date().toISOString().slice(0, 10), wherever "today" is shown to people or given to the AI:
+// the UTC date is still yesterday from midnight to 04:00 in Muscat.
+export const gulfToday = (now = Date.now()) => new Date(now + 4 * 3600_000).toISOString().slice(0, 10)
