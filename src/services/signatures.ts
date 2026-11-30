@@ -103,12 +103,12 @@ export async function sendSigningInvitation(deps: { mailer: Mailer; config: Conf
     opts.message ? `\nMessage from ${opts.firmName}:\n${opts.message}\n` : '',
     `Review and sign it here (the link is personal; do not forward it):`, opts.url, '',
     `The link is valid until ${date}.`, '',
-    '—', '',
+    '* * *', '',
     `${opts.firmName} ${opts.reminder ? 'يذكّرك بأن مستندًا بانتظار توقيعك' : 'أرسل إليك مستندًا لتوقيعه إلكترونيًا'}: «${opts.title}».`,
     `للمراجعة والتوقيع افتح الرابط أعلاه (الرابط شخصي، يُرجى عدم مشاركته). صالح حتى ${date}.`
   ].filter((l) => l !== '').join('\n')
   try {
-    await deps.mailer.send({ to: opts.to, subject: `${opts.reminder ? 'Reminder: ' : ''}Please sign "${opts.title.slice(0, 80)}" – ${opts.firmName}`, text })
+    await deps.mailer.send({ to: opts.to, subject: `${opts.reminder ? 'Reminder: ' : ''}Please sign "${opts.title.slice(0, 80)}" | ${opts.firmName}`, text })
     return true
   } catch (err) {
     deps.log.warn('signature invitation email failed', { err })

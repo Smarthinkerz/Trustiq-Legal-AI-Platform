@@ -163,7 +163,7 @@ describe('e-signature requests', () => {
     const detail = await c.get(`/api/signatures/${sent.data.id}`)
     expect(detail.data.request.signed_document_id).toBeTruthy()
     const signedDoc = await c.get(`/api/documents/${detail.data.request.signed_document_id}`)
-    expect(signedDoc.data.document).toMatchObject({ title: 'Engagement letter (signed)', status: 'final', file_name: 'Engagement letter – signed.docx' })
+    expect(signedDoc.data.document).toMatchObject({ title: 'Engagement letter (signed)', status: 'final', file_name: 'Engagement letter (signed).docx' })
     const file = await ctx.app.request(`/api/documents/${detail.data.request.signed_document_id}/file`, { headers: { cookie: c.cookie } })
     const zip = unzipSync(new Uint8Array(await file.arrayBuffer()))
     const xml = strFromU8(zip['word/document.xml']!)
@@ -198,6 +198,6 @@ describe('e-signature requests', () => {
     const fromSigner = await ctx.app.request(`/sign/${token}/signed-copy`)
     expect(fromSigner.headers.get('content-type')).toBe('application/pdf')
     const d = (await owner.c.get(`/api/signatures/${sent.data.id}`)).data.request
-    expect((await owner.c.get(`/api/documents/${d.signed_document_id}`)).data.document.file_name).toBe('Lease agreement – signed.pdf')
+    expect((await owner.c.get(`/api/documents/${d.signed_document_id}`)).data.document.file_name).toBe('Lease agreement (signed).pdf')
   })
 })

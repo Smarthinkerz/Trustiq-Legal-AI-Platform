@@ -23,7 +23,7 @@ describe('legal notices', () => {
     // Not delivered yet: the period runs from the notice date.
     expect(n).toMatchObject({ status: 'sent', response_due: plus(today, 12), days_left: 12, currency: 'AED', amount: 125000, document_title: 'Demand notice' })
     const ev = await ctx.db.one('SELECT title, kind, completed_at, starts_at FROM events WHERE id = $1', [n.deadline_event_id])
-    expect(ev).toMatchObject({ title: `Notice response period ends – ${k.reference}`, kind: 'deadline', completed_at: null })
+    expect(ev).toMatchObject({ title: `Notice response period ends: ${k.reference}`, kind: 'deadline', completed_at: null })
 
     // Delivery moves the deadline and the status.
     const delivered = await c.patch(`/api/notices/${n.id}`, { delivered_on: plus(today, -1) })
@@ -69,7 +69,7 @@ describe('legal notices', () => {
 
     const r = await c.post(`/api/notices/case/${k.id}`, { ...base, delivered_on: plus(today, -10), response_days: 13 })
     expect(r.data.notice).toMatchObject({ status: 'delivered', response_due: plus(today, 3), days_left: 3 })
-    expect((await ctx.db.one('SELECT title FROM events WHERE id = $1', [r.data.notice.deadline_event_id]))!.title).toBe(`Reply to notice due – ${k.reference}`)
+    expect((await ctx.db.one('SELECT title FROM events WHERE id = $1', [r.data.notice.deadline_event_id]))!.title).toBe(`Reply to notice due: ${k.reference}`)
     expect((await c.get('/api/dashboard')).data.counts.notices_due).toBe(1)
     expect((await c.get('/api/notices/register?direction=outgoing')).data.items).toEqual([])
     expect((await c.get('/api/notices/register')).data.counts).toEqual({ open: 1, due_soon: 1, overdue: 0 })

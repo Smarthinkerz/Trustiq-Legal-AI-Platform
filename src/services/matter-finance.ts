@@ -85,9 +85,9 @@ export async function checkBudgetAlert(deps: { db: Queryable; mailer: Mailer; co
       to: r.email,
       subject: `${level === 100 ? 'Over budget' : 'Budget at 80%'}: ${f.reference} ${f.title.slice(0, 60)}`,
       text: [
-        `Time recorded on ${f.reference} – ${f.title} is now ${f.used_pct}% of the ${what}.`,
+        `Time recorded on ${f.reference} (${f.title}) is now ${f.used_pct}% of the ${what}.`,
         `Recorded value: ${fmt(f.recorded_value)} of ${fmt(f.limit)} (${f.hours} billable hours).`,
-        '', `${deps.config.appUrl}/app#/cases/${caseId}`, '', '—', '',
+        '', `${deps.config.appUrl}/app#/cases/${caseId}`, '', '* * *', '',
         `بلغ الوقت المسجل على القضية ${f.reference} نسبة ${f.used_pct}% من ${f.fee_arrangement === 'hourly' ? 'الميزانية' : 'الأتعاب المتفق عليها'}.`
       ].join('\n')
     }).catch((err) => deps.log.warn('budget alert email failed', { err }))

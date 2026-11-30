@@ -67,7 +67,7 @@ async function loadJudgment(db: Db, orgId: string, id: string): Promise<any> {
 async function syncAppealEvent(q: Queryable, o: { orgId: string; userId: string; judgment: any; reference: string }) {
   const j = o.judgment
   const open = j.appeal_deadline && (j.appeal_decision === 'pending' || j.appeal_decision === 'appeal')
-  const title = `Appeal deadline – ${o.reference}`
+  const title = `Appeal deadline: ${o.reference}`
   if (j.appeal_event_id) {
     if (!j.appeal_deadline) {
       await q.query('DELETE FROM events WHERE id = $1 AND org_id = $2 AND completed_at IS NULL', [j.appeal_event_id, o.orgId])

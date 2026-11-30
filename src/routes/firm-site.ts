@@ -171,7 +171,7 @@ export function firmSiteRoutes(deps: Deps, assetVersion: string) {
     const chat = b.chat_id ? await db.one<{ messages: { role: string; content: string }[] }>('SELECT messages FROM site_chats WHERE id = $1 AND org_id = $2', [b.chat_id, site.org_id]) : null
     const turns = chat?.messages ?? (b.transcript ?? []).filter((m) => m.role === 'user')
     const transcript = turns.length
-      ? `\n\n— Website chat —\n${turns.map((m) => `${m.role === 'user' ? 'Visitor' : 'Assistant'}: ${m.content}`).join('\n')}`
+      ? `\n\nWebsite chat:\n${turns.map((m) => `${m.role === 'user' ? 'Visitor' : 'Assistant'}: ${m.content}`).join('\n')}`
       : ''
     const lead = await db.one<{ id: string }>(
       `INSERT INTO leads (org_id, name, email, phone, message, practice_area, source, language) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,

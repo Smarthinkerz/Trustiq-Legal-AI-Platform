@@ -79,7 +79,7 @@ describe('arbitration', () => {
     expect(saved.data.steps).toHaveLength(4)
     const hearing = saved.data.steps.find((s: any) => s.kind === 'hearing')
     const ev = await ctx.db.one('SELECT kind, title, case_id FROM events WHERE id = $1', [hearing.event_id])
-    expect(ev).toMatchObject({ kind: 'hearing', title: `Evidentiary hearing – ${k.reference}`, case_id: k.id })
+    expect(ev).toMatchObject({ kind: 'hearing', title: `Evidentiary hearing: ${k.reference}`, case_id: k.id })
 
     const full = await owner.get(`/api/arbitration/case/${k.id}`)
     expect(full.data.next_step.title).toBe('Advance on costs')

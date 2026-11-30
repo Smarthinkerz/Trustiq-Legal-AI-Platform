@@ -87,7 +87,7 @@ hearingPrepRoutes.get('/:id/docx', queryParams(z.object({ lang: z.enum(['en', 'a
   const content = prepText({ lang, reference: facts.case.reference, title: facts.case.title, date, court: facts.case.court, note: prep?.content ?? null, checklist,
     last: facts.last ? { date: facts.last.date, outcome: facts.last.outcome, next_steps: facts.last.next_steps } : null })
   const [lh] = await c.get('deps').db.query('SELECT * FROM branding WHERE org_id = $1', [org.id])
-  const buf = await renderDocx({ title: lang === 'ar' ? `تحضير الجلسة – ${facts.case.reference}` : `Hearing preparation – ${facts.case.reference}`, content, language: lang, letterhead: lh ?? null })
+  const buf = await renderDocx({ title: lang === 'ar' ? `تحضير الجلسة: ${facts.case.reference}` : `Hearing preparation: ${facts.case.reference}`, content, language: lang, letterhead: lh ?? null })
   await audit(c, 'hearing_prep.exported', 'event', id)
   return new Response(new Uint8Array(buf), {
     headers: { 'content-type': ACCEPTED_TYPES.docx, 'content-disposition': contentDisposition(safeFileName(`hearing-prep-${facts.case.reference}-${date}`, 'docx')), 'cache-control': 'private, no-store' }

@@ -195,7 +195,7 @@ clientUpdateRoutes.post('/:id/publish', jsonBody(z.object({ email: z.boolean().d
       try {
         await mailer.send({
           to: r.email,
-          subject: `${u.title} – ${firmName}`,
+          subject: `${u.title} | ${firmName}`,
           text: `${u.title}\n${k.reference}\n\n${u.body}\n\n` + (r.portal
             ? `${ar ? 'يمكنكم الاطلاع على ملفكم والرد عبر بوابة الموكلين:' : 'View your matter and reply in your client portal:'}\n${config.appUrl}/app#/portal/cases/${k.id}`
             : `${firmName}`)

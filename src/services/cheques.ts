@@ -81,7 +81,7 @@ export async function renderDemandDocx(o: {
   ] })
   const doc = new Document({
     creator: o.firmName,
-    title: `Demand for returned cheques – ${o.drawer}`,
+    title: `Demand for returned cheques: ${o.drawer}`,
     sections: [{
       properties: { page: { margin: { top: 1000, bottom: 1000, left: 1000, right: 1000 } } },
       children: [...letterheadParagraphs(o.letterhead, false, 'Calibri', color), text, new Paragraph({ text: '' }), list, new Paragraph({ text: '' }), closing]

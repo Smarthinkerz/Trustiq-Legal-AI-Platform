@@ -53,7 +53,7 @@ export async function renderReceiptDocx(o: {
     pair(`Receipt no. ${o.items.map((i) => receiptNo(i.receipt_no)).join(', ')}`, `رقم الإيصال ${o.items.map((i) => receiptNo(i.receipt_no)).join('، ')}`),
     pair(`Date: ${o.date}`, `التاريخ: ${o.date}`),
     pair(`Client: ${o.clientName}`, `الموكل: ${clientAr}`),
-    ...(o.reference ? [pair(`Matter: ${o.reference}${o.caseTitle ? ` – ${o.caseTitle}` : ''}`, `القضية: ${o.reference}${o.caseTitle ? ` – ${o.caseTitle}` : ''}`)] : []),
+    ...(o.reference ? [pair(`Matter: ${o.reference}${o.caseTitle ? ` (${o.caseTitle})` : ''}`, `القضية: ${o.reference}${o.caseTitle ? ` (${o.caseTitle})` : ''}`)] : []),
     pair(
       returning
         ? `${o.firmName} has today returned the original documents listed below to ${who}, who acknowledges receiving them complete and in good order.`

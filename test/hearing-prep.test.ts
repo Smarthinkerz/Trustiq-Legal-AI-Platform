@@ -67,7 +67,7 @@ describe('hearing preparation', () => {
       note: { summary: 'الدعوى قائمة على الشيكات.', objectives: ['قبول الأصول'], arguments: [], requests: [], bring: ['الشيك الأصلي'], risks: [], open_questions: [], checklist: [] },
       checklist: [{ text: 'إحضار الأصل', done: true }, { text: 'طباعة المذكرة', done: false }], last: { date: '2026-10-04', outcome: 'adjourned', next_steps: null }
     })
-    expect(text).toContain('تحضير الجلسة – 2026-0001 شيكات مرتجعة')
+    expect(text).toContain('تحضير الجلسة: 2026-0001 شيكات مرتجعة')
     expect(text).toContain('الأهداف\n• قبول الأصول')
     expect(text).toContain('☑ إحضار الأصل\n☐ طباعة المذكرة')
   })

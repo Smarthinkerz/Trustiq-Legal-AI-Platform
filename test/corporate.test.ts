@@ -56,7 +56,7 @@ describe('company secretarial', () => {
     const ob = (await owner.post(`/api/corporate/client/${co.id}/obligations`, { kind: 'cr_renewal', due_on: gulfDay(-2) })).data.obligation
     expect(ob).toMatchObject({ title: 'Commercial registration renewal', days_left: -2, recurs_yearly: true })
     const ev = await ctx.db.one('SELECT title, kind, case_id, completed_at FROM events WHERE id = $1', [ob.event_id])
-    expect(ev).toMatchObject({ title: 'Commercial registration renewal – Al Noor Trading LLC', kind: 'deadline', case_id: null, completed_at: null })
+    expect(ev).toMatchObject({ title: 'Commercial registration renewal: Al Noor Trading LLC', kind: 'deadline', case_id: null, completed_at: null })
     expect((await owner.get(`/api/corporate/client/${co.id}`)).data.suggestion).toBeNull()
     expect((await owner.get('/api/dashboard')).data.counts.corporate_due).toBe(1)
 
@@ -70,7 +70,7 @@ describe('company secretarial', () => {
     const agm = (await owner.post(`/api/corporate/client/${co.id}/obligations`, { kind: 'agm', due_on: gulfDay(10), recurs_yearly: false })).data.obligation
     await owner.patch(`/api/corporate/obligations/${agm.id}`, { due_on: gulfDay(12), title: 'AGM 2026' })
     const agmEvent = await ctx.db.one(`SELECT title, to_char(starts_at AT TIME ZONE 'Asia/Muscat', 'YYYY-MM-DD') AS d FROM events WHERE id = $1`, [agm.event_id])
-    expect(agmEvent).toMatchObject({ title: 'AGM 2026 – Al Noor Trading LLC', d: gulfDay(12) })
+    expect(agmEvent).toMatchObject({ title: 'AGM 2026: Al Noor Trading LLC', d: gulfDay(12) })
 
     const reg = await owner.get('/api/corporate/register?show=open')
     expect(reg.data.items.map((r: any) => r.title)).toEqual(['AGM 2026', 'Commercial registration renewal'])

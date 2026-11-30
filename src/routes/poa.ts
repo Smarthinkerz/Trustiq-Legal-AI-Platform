@@ -106,7 +106,7 @@ poaRoutes.get('/draft', queryParams(z.object({
   })
   const buf = await renderPoaDocx({
     firmName: firm, letterhead: q.letterhead === 'true' ? lh : null, title: { en: 'Power of attorney (draft)', ar: 'وكالة (مسودة)' }, paras,
-    signer: rep ? `${rep.name}${cl.kind === 'company' ? ` – ${cl.name}` : ''}` : cl.name
+    signer: rep ? `${rep.name}${cl.kind === 'company' ? `, ${cl.name}` : ''}` : cl.name
   })
   if (q.case_id) await caseActivity(db, org.id, q.case_id, auth(c).user.id, 'poa', `Power of attorney draft prepared (${q.scope.replace(/_/g, ' ')}) naming ${agents.map((a: any) => a.name).join(', ')}`)
   await audit(c, 'poa.drafted', 'client', cl.id, { scope: q.scope, agents: agents.length, special })

@@ -59,7 +59,7 @@ async function loadOffer(db: Queryable, orgId: string, id: string): Promise<any>
 // Keeps the expiry of an open offer on the calendar.
 async function syncExpiry(q: Queryable, orgId: string, userId: string, reference: string, o: any) {
   const open = o.status === 'open' && !!o.expires_on
-  const title = o.direction === 'theirs' ? `Settlement offer expires – ${reference}` : `Our settlement offer expires – ${reference}`
+  const title = o.direction === 'theirs' ? `Settlement offer expires: ${reference}` : `Our settlement offer expires: ${reference}`
   const note = o.direction === 'theirs'
     ? `The other side's offer of ${o.amount} ${o.currency} lapses. Get the client's instructions before then.`
     : `Our offer of ${o.amount} ${o.currency} lapses. Follow up with the other side.`

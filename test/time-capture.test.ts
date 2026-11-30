@@ -28,7 +28,7 @@ describe('time capture from activity', () => {
     expect(r.status).toBe(200)
     const byKind = Object.fromEntries(r.data.items.map((s: any) => [s.kind, s]))
     expect(Object.keys(byKind).sort()).toEqual(['draft', 'hearing', 'messages', 'revise', 'signature'])
-    expect(byKind.hearing).toMatchObject({ key: `hearing:${hearing.data.event.id}`, minutes: 120, description: 'Attendance at hearing – Primary Court, Muscat', case_reference: k.reference })
+    expect(byKind.hearing).toMatchObject({ key: `hearing:${hearing.data.event.id}`, minutes: 120, description: 'Attendance at hearing: Primary Court, Muscat', case_reference: k.reference })
     expect(byKind.draft.description).toBe('Drafting: Statement of claim')
     expect(byKind.draft.minutes).toBeGreaterThan(30)
     expect(byKind.revise).toMatchObject({ detail: '2×', minutes: 42 })
