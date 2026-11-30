@@ -2,7 +2,43 @@
 
 ## Run 2026-11-30 (third run of the day, Muscat, UTC+4)
 - Started: 2026-11-30 11:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-11-30 12:00 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (96f6f0f): npm ci, typecheck, CSS build and full suite pass (75 files, 347 tests); npm audit 0. No lint script in the repo.
+- Platform admin access (PLATFORM_ADMIN_EMAILS), invite and registration flows, tasks routes, reports default period, server generated English copy.
+- Security finding: a firm owner could invite an unregistered address listed in PLATFORM_ADMIN_EMAILS, get the invite link back in the API response, accept it and open the operator console with every firm's data. The console check also did not exclude client portal users.
+
+### Fixed and merged (merge commits, PR CI green, combined tree also run locally: 78 files, 358 tests passing)
+- #94 Platform admin guard: one shared check (src/lib/platform-admin.ts) for the console, shared library and is_platform_admin; portal users never count; team and client portal invites refuse listed addresses; old invites to them cannot be accepted. README setup note. New test: test/platform-admin.test.ts.
+- #95 Reports default period ends on gulfToday() for /api/reports and /api/reports/insights. New test: test/reports-period.test.ts (clock pinned to 01:30 Muscat).
+- #96 Tests for tasks routes: lifecycle, checklist, firm isolation. New test: test/tasks.test.ts.
+- #97 American spelling in server generated English (import warnings, checklists, company roles and filings, POA text, playbook, help, compare error). "Cheques" kept as the Gulf banking term. Guard added to test/public-copy.test.ts.
+- Main now 5fdccbb. CI on main was still running at report time (each PR passed CI on its own).
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (proxy 502, host down). Latest GitHub deployment record is still 2026-10-19 (status inactive since 2026-11-15); these merges triggered no deployment.
+
+### Open pull requests
+- None from this agent.
+
+### Needs Fathi
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Registration does not verify email ownership, so an unregistered listed address could still be claimed by someone registering it first. A proper fix (email verification for admin accounts) needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables (currently an em dash in about 67 places): keep it, or replace with a word such as "None" or "Not set".
+
+### Next steps for the next run
+1. Confirm CI on main 5fdccbb passed; if not, fix or revert at once.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /developers and landing pages.
+3. More missing route tests: workspace (templates, conflicts, search isolation), branding, firms, org (invites, members, API keys), subscription (read only checks, no payments code changes).
+4. Remaining dash characters in server generated English: email bodies and documents (src/services/export.ts, signatures.ts, document-requests.ts, matter-finance.ts, roll.ts). Invoice text is payments adjacent: review only.
+5. Apply the empty marker decision once Fathi answers.
+6. Clean up stale remote branches (sandbox/*, railway/*) only if Fathi approves.
+
 
 ## Run 2026-11-30 (second run of the day, Muscat, UTC+4)
 - Started: 2026-11-30 05:21 Muscat
