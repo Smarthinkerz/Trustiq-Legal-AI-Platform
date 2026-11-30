@@ -1,0 +1,49 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import { setup } from './helpers'
+
+// Customer facing English uses American spelling and no en or em dash characters.
+const DASH = /[–—]/
+const BRITISH = /\b(authoris\w*|organis\w*|summaris\w*|recognis\w*|analys(e|ed|ing)|favour\w*|licen[c]e|practise|cancell(ed|ing))\b/i
+
+// The app bundle's locale file is plain JavaScript without type declarations.
+const EN_LOCALE: string = '../public/static/app/locales/en.js'
+let en: Record<string, string>
+let ctx: Awaited<ReturnType<typeof setup>>
+beforeAll(async () => {
+  en = (await import(EN_LOCALE)).default
+  ctx = await setup()
+})
+
+const visibleText = (html: string) => html
+  .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+  .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+  .replace(/<[^>]+>/g, ' ')
+
+describe('public copy', () => {
+  it('the English app strings have no dash characters or British spellings', () => {
+    const bad = Object.entries(en).filter(([, v]) => DASH.test(v) || BRITISH.test(v))
+    expect(bad).toEqual([])
+  })
+
+  it('the landing pages have no dash characters, and the English one uses American spelling', async () => {
+    for (const path of ['/', '/ar']) {
+      const res = await ctx.app.request(path)
+      expect(res.status, path).toBe(200)
+      const html = await res.text()
+      const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? ''
+      expect(title, path).toContain('TrustiqLegal | ')
+      expect(visibleText(html).match(DASH), path).toBeNull()
+      if (path === '/') expect(visibleText(html).match(BRITISH)).toBeNull()
+    }
+  })
+
+  it('the API documentation and legal pages have no dash characters', async () => {
+    for (const path of ['/developers', '/terms', '/privacy']) {
+      const res = await ctx.app.request(path)
+      expect(res.status, path).toBe(200)
+      const html = await res.text()
+      expect(html.match(/<title>([^<]*)<\/title>/)?.[1] ?? '', path).not.toMatch(DASH)
+      expect(visibleText(html).match(DASH), path).toBeNull()
+    }
+  })
+})

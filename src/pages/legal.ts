@@ -72,7 +72,7 @@ export function legalPage(kind: 'terms' | 'privacy' | '404', opts: { assetVersio
   const body = kind === 'terms' ? terms(opts.supportEmail) : kind === 'privacy' ? privacy(opts.supportEmail) : notFoundBody
   return `<!DOCTYPE html>
 <html lang="en" dir="ltr">
-<head>${head({ title: `${title} – TrustiqLegal`, assetVersion: opts.assetVersion })}</head>
+<head>${head({ title: `${title} | TrustiqLegal`, assetVersion: opts.assetVersion })}</head>
 <body class="bg-white text-slate-800">
   <header class="border-b border-slate-200">
     <div class="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between">

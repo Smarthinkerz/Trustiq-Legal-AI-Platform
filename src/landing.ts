@@ -11,7 +11,7 @@ const fmt = (n: number | null, lang: Lang, unlimited: string) =>
 
 const copy = {
   en: {
-    title: 'TrustiqLegal – AI-powered legal practice platform for Middle East law firms',
+    title: 'TrustiqLegal | AI-powered legal practice platform for Middle East law firms',
     description: 'Matter management, document drafting and AI contract review for law firms across the GCC and the Middle East, in English and Arabic.',
     chat: {
       title: 'TrustiqLegal assistant', open: 'Questions? Ask us', placeholder: 'Ask about features, pricing or how it works…', send: 'Send', close: 'Close chat',
@@ -22,20 +22,20 @@ const copy = {
     hero: {
       eyebrow: 'Built for Middle East legal practice',
       h1: 'Run your law firm in one bilingual, AI-assisted workspace',
-      p: 'Manage matters and clients, keep every document versioned, draft agreements in English or Arabic, and get structured AI contract reviews grounded in the jurisdiction you practise in.',
+      p: 'Manage matters and clients, keep every document versioned, draft agreements in English or Arabic, and get structured AI contract reviews grounded in the jurisdiction you practice in.',
       cta: 'Start your 14-day free trial', cta2: 'See pricing', note: 'No credit card required.'
     },
     heroCard: ['Case reference, status, priority and owner on every matter', 'Documents with version history and branded Word export', 'AI review with risk score, issues and missing clauses', 'Hearings, filings and deadlines with overdue alerts'],
     featuresTitle: 'Everything a modern Middle East practice needs', featuresSub: 'Designed for the way firms in the GCC, Egypt, Jordan, Lebanon, Iraq and North Africa actually work.',
     features: [
       ['fa-folder-open', 'Matters & clients', 'Automatic case references, status and priority, responsible lawyer and a notes timeline, with bilingual client records and ID/CR numbers.'],
-      ['fa-file-lines', 'Documents with Arabic OCR', 'Upload PDF and Word files – scanned Arabic papers are read automatically – edit with full version history and export on your letterhead.'],
-      ['fa-pen-nib', 'AI drafting', 'Generate first drafts of 12 common instruments – from NDAs and employment contracts to statements of claim – in English or Arabic.'],
+      ['fa-file-lines', 'Documents with Arabic OCR', 'Upload PDF and Word files, have scanned Arabic papers read automatically, then edit with full version history and export on your letterhead.'],
+      ['fa-pen-nib', 'AI drafting', 'Generate first drafts of 12 common instruments, from NDAs and employment contracts to statements of claim, in English or Arabic.'],
       ['fa-magnifying-glass-chart', 'AI contract review', 'Summaries, risk scoring, compliance checks and clause-by-clause reviews, with every issue rated by severity and a recommended fix.'],
       ['fa-book-open', 'Arab law library with citations', 'Search laws, royal decrees and judgments article by article in Arabic or English. The AI answers from your library, cites the article, and says so when the library does not cover the question.'],
       ['fa-comments', 'Legal research assistant', 'Jurisdiction-aware answers that can draw on a matter\'s facts, with saved conversations and a verification checklist on every answer.'],
       ['fa-file-invoice-dollar', 'Time, billing & VAT invoices', 'Log time and expenses, then issue bilingual tax invoices with the right VAT for Oman, the UAE, KSA and Bahrain, and track what is outstanding.'],
-      ['fa-door-open', 'Secure client portal', 'Clients follow their matters, download shared documents and invoices, send files and message their lawyer – without email attachments.'],
+      ['fa-door-open', 'Secure client portal', 'Clients follow their matters, download shared documents and invoices, send files and message their lawyer, all without email attachments.'],
       ['fa-list-check', 'Tasks, checklists & templates', 'Litigation, arbitration, employment and corporate checklists, conflict checks, and firm templates that fill in client and case details.'],
       ['fa-calendar-days', 'Calendar, reminders & sync', 'Hearings and deadlines with a daily email digest and a private feed for Outlook, Google and Apple Calendar.'],
       ['fa-chart-line', 'Practice reports', 'Hours by lawyer, billable value, collections and receivables aging, and case intake trends for partners.'],
@@ -43,7 +43,7 @@ const copy = {
     ],
     securityTitle: 'Security and control by design',
     security: [
-      ['fa-user-shield', 'Role-based access', 'Owner, admin, lawyer and staff roles. Only authorised people can delete records or manage your team.'],
+      ['fa-user-shield', 'Role-based access', 'Owner, admin, lawyer and staff roles. Only authorized people can delete records or manage your team.'],
       ['fa-clipboard-list', 'Complete audit trail', 'Sign-ins, edits, downloads, exports and AI usage are logged with user, time and IP address.'],
       ['fa-lock', 'Protected accounts', 'Two-step verification with authenticator apps, salted password hashing, secure sessions, brute-force lockout and encrypted connections.'],
       ['fa-file-export', 'Your data stays yours', 'Export your workspace at any time. Your documents are never used to train AI models.']
@@ -90,7 +90,7 @@ const copy = {
     footer: { product: 'Product', legal: 'Legal', contact: 'Contact', terms: 'Terms of Service', privacy: 'Privacy Policy', rights: 'All rights reserved.' }
   },
   ar: {
-    title: 'TrustiqLegal – منصة ذكية لإدارة الممارسة القانونية لمكاتب المحاماة في الشرق الأوسط',
+    title: 'TrustiqLegal | منصة ذكية لإدارة الممارسة القانونية لمكاتب المحاماة في الشرق الأوسط',
     description: 'إدارة القضايا وصياغة المستندات ومراجعة العقود بالذكاء الاصطناعي لمكاتب المحاماة في دول الخليج والشرق الأوسط، بالعربية والإنجليزية.',
     chat: {
       title: 'مساعد TrustiqLegal', open: 'لديك سؤال؟ اسألنا', placeholder: 'اسأل عن المزايا أو الأسعار أو طريقة العمل…', send: 'إرسال', close: 'إغلاق المحادثة',
@@ -108,8 +108,8 @@ const copy = {
     featuresTitle: 'كل ما يحتاجه مكتب محاماة حديث في الشرق الأوسط', featuresSub: 'مصممة وفق طريقة عمل المكاتب في دول الخليج ومصر والأردن ولبنان والعراق وشمال أفريقيا.',
     features: [
       ['fa-folder-open', 'القضايا والموكلون', 'أرقام مرجعية تلقائية، ومتابعة الحالة والأولوية، والمحامي المسؤول وسجل الملاحظات، مع سجلات موكلين ثنائية اللغة وأرقام الهوية أو السجل التجاري.'],
-      ['fa-file-lines', 'مستندات مع قراءة العربية الممسوحة', 'ارفع ملفات PDF وWord – وتُقرأ الأوراق العربية الممسوحة تلقائيًا – وعدّلها مع سجل إصدارات كامل وصدّرها بترويسة مكتبك.'],
-      ['fa-pen-nib', 'الصياغة الذكية', 'أنشئ مسودات أولية لـ ١٢ نوعاً من المستندات الشائعة – من اتفاقيات عدم الإفصاح وعقود العمل إلى صحف الدعوى – بالعربية أو الإنجليزية.'],
+      ['fa-file-lines', 'مستندات مع قراءة العربية الممسوحة', 'ارفع ملفات PDF وWord، وتُقرأ الأوراق العربية الممسوحة تلقائيًا، وعدّلها مع سجل إصدارات كامل وصدّرها بترويسة مكتبك.'],
+      ['fa-pen-nib', 'الصياغة الذكية', 'أنشئ مسودات أولية لـ ١٢ نوعاً من المستندات الشائعة، من اتفاقيات عدم الإفصاح وعقود العمل إلى صحف الدعوى، بالعربية أو الإنجليزية.'],
       ['fa-magnifying-glass-chart', 'مراجعة العقود بالذكاء الاصطناعي', 'ملخصات، وتقييم مخاطر، وفحص امتثال، ومراجعة بنداً ببند، مع تصنيف كل ملاحظة حسب خطورتها وتوصية بالمعالجة.'],
       ['fa-book-open', 'مكتبة قوانين عربية مع الإسناد', 'ابحث في القوانين والمراسيم والأحكام مادةً بمادة بالعربية أو الإنجليزية، ويجيب المساعد الذكي من مكتبتك مستشهدًا بالمادة، ويوضح ذلك حين لا تغطي المكتبة السؤال.'],
       ['fa-comments', 'مساعد البحث القانوني', 'إجابات مرتبطة بالولاية القضائية يمكنها الاستناد إلى وقائع القضية، مع حفظ المحادثات وقائمة تحقق في نهاية كل إجابة.'],

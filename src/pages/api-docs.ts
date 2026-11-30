@@ -87,7 +87,7 @@ export function apiDocsPage(opts: { assetVersion: string; appUrl: string }) {
   const code = (s: string) => `<pre class="bg-slate-900 text-slate-100 rounded-lg p-4 text-sm overflow-x-auto" dir="ltr"><code>${esc(s)}</code></pre>`
   return `<!DOCTYPE html>
 <html lang="en" dir="ltr">
-<head>${head({ title: 'API documentation – TrustiqLegal', description: 'REST API for TrustiqLegal: clients, cases, documents, time, invoices, tasks and calendar.', assetVersion: opts.assetVersion })}</head>
+<head>${head({ title: 'API documentation | TrustiqLegal', description: 'REST API for TrustiqLegal: clients, cases, documents, time, invoices, tasks and calendar.', assetVersion: opts.assetVersion })}</head>
 <body class="bg-white text-slate-800">
   <header class="border-b border-slate-200">
     <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
@@ -101,7 +101,7 @@ export function apiDocsPage(opts: { assetVersion: string; appUrl: string }) {
     <p>Connect TrustiqLegal to your accounting system, website intake forms, document tools or automation platforms such as Zapier and Make. The API gives programmatic access to the same clients, cases, documents, time entries, invoices, tasks and calendar events your team sees in the app.</p>
 
     <h2>1. Create an API key</h2>
-    <p>An owner or admin creates keys in <a href="/app#/settings?tab=api">Settings → API keys</a>. Choose <strong>Read only</strong> unless the integration needs to create or change records. The full key is shown once — store it in your integration's secret settings. Revoke a key at any time; it stops working immediately.</p>
+    <p>An owner or admin creates keys in <a href="/app#/settings?tab=api">Settings → API keys</a>. Choose <strong>Read only</strong> unless the integration needs to create or change records. The full key is shown once. Store it in your integration's secret settings. Revoke a key at any time; it stops working immediately.</p>
     <ul>
       <li>A key acts with the permissions of the team member who created it, limited to read-only if created that way. If that person is removed from the firm, their keys stop working.</li>
       <li>Keep keys on servers only. Never put a key in a website, mobile app or browser code, and never share it by email or chat. The one exception is the Word add-in below, which keeps a key inside Word on the user's own computer: create a separate key for each person who uses it, so you can revoke one without the others.</li>

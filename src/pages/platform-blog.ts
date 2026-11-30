@@ -96,7 +96,7 @@ export function blogIndexPage(o: Shell & { posts: BlogPost[] }) {
         : `<p class="text-center text-slate-500 py-16">${t.empty}</p>`}
     </div>
   </section>`
-  return shell({ ...o, title: `${t.title} – TrustiqLegal`, description: t.heroSub, path: blogBase(o.lang), otherPath: blogBase(o.lang === 'ar' ? 'en' : 'ar'), body })
+  return shell({ ...o, title: `${t.title} | TrustiqLegal`, description: t.heroSub, path: blogBase(o.lang), otherPath: blogBase(o.lang === 'ar' ? 'en' : 'ar'), body })
 }
 
 export function blogPostPage(o: Shell & { post: BlogPost; media: (id: string) => MediaRef | undefined; more: BlogPost[] }) {
@@ -141,7 +141,7 @@ export function blogPostPage(o: Shell & { post: BlogPost; media: (id: string) =>
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-8">${o.more.map((m) => card(m, o.lang)).join('')}</div>
   </div></section>` : ''}`
   return shell({
-    ...o, title: `${title} – TrustiqLegal`, description: plainText(excerpt, 160), path,
+    ...o, title: `${title} | TrustiqLegal`, description: plainText(excerpt, 160), path,
     otherPath: `${blogBase(o.lang === 'ar' ? 'en' : 'ar')}/${p.slug}`,
     image: p.cover_media_id ? `${o.appUrl}${mediaPath(p.cover_media_id)}` : null, body
   })

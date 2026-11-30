@@ -262,7 +262,7 @@ export function firmHomePage(o: Common & { posts: PublicPost[]; status?: 'sent' 
   </section>`
   return page({
     ...o, body, path: base, otherPath: withLang(base, lang === 'ar' ? 'en' : 'ar'),
-    title: tagline ? `${name} – ${tagline}` : name,
+    title: tagline ? `${name} | ${tagline}` : name,
     description: plainText(tagline || about || name, 160)
   })
 }
@@ -277,7 +277,7 @@ export function firmBlogPage(o: Common & { posts: PublicPost[] }) {
     ${o.posts.length ? `<div class="mt-8 grid md:grid-cols-2 lg:grid-cols-3 gap-5">${o.posts.map((p) => postCard(p, base, lang)).join('')}</div>`
       : `<p class="mt-8 text-slate-500">${t.noPosts}</p>`}
   </section>`
-  return page({ ...o, body, path: `${base}/blog`, otherPath: withLang(`${base}/blog`, lang === 'ar' ? 'en' : 'ar'), title: `${t.blogTitle} – ${firmName(site, lang)}`, description: t.blogIntro })
+  return page({ ...o, body, path: `${base}/blog`, otherPath: withLang(`${base}/blog`, lang === 'ar' ? 'en' : 'ar'), title: `${t.blogTitle} | ${firmName(site, lang)}`, description: t.blogIntro })
 }
 
 export function firmPostPage(o: Common & { post: PublicPost; media?: (id: string) => MediaRef | undefined }) {
@@ -301,7 +301,7 @@ export function firmPostPage(o: Common & { post: PublicPost; media?: (id: string
   </article>`
   const path = `${base}/blog/${post.slug}`
   const image = post.cover_media_id ? `${o.appUrl}${base}/media/${post.cover_media_id}` : null
-  return page({ ...o, body, path, otherPath: withLang(path, lang === 'ar' ? 'en' : 'ar'), title: `${title} – ${firmName(site, lang)}`, description: plainText(excerpt, 160), image })
+  return page({ ...o, body, path, otherPath: withLang(path, lang === 'ar' ? 'en' : 'ar'), title: `${title} | ${firmName(site, lang)}`, description: plainText(excerpt, 160), image })
 }
 
 export function firmNotFoundPage(o: Common) {
