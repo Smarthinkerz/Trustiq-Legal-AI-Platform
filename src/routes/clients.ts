@@ -2,7 +2,8 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit, auth, requireRole, type AppEnv } from '../context'
 import { hashToken, newToken } from '../lib/crypto'
-import { badRequest, conflict } from '../lib/errors'
+import { badRequest, conflict, forbidden } from '../lib/errors'
+import { isPlatformAdminEmail } from '../lib/platform-admin'
 import { optUuid } from '../lib/http'
 import { notFound } from '../lib/errors'
 import { buildUpdate, jsonBody, likePattern, optText, pageSchema, paged, queryParams, uuidParam } from '../lib/http'
@@ -135,6 +136,7 @@ clientsRoutes.post('/:id/portal-invite', jsonBody(z.object({ email: z.string().t
   const { db, mailer, config, log } = c.get('deps')
   const client = await db.one('SELECT id, name FROM clients WHERE id = $1 AND org_id = $2', [id, org.id])
   if (!client) throw notFound('Client')
+  if (isPlatformAdminEmail(config, email)) throw forbidden('This email address cannot be invited to the client portal.')
   if (await db.one('SELECT 1 FROM users WHERE lower(email) = $1', [email])) throw conflict('A user with this email already exists.')
   await db.query(`DELETE FROM auth_tokens WHERE org_id = $1 AND kind = 'invite' AND lower(email) = $2 AND used_at IS NULL`, [org.id, email])
   const token = newToken()

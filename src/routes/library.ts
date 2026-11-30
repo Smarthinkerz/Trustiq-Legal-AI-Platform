@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit, auth, requireRole, type AppEnv, type Ctx } from '../context'
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors'
+import { isPlatformAdmin as isPlatformAdminUser } from '../lib/platform-admin'
 import { jsonBody, likePattern, optText, pageSchema, paged, queryParams, updateBody, uuidParam } from '../lib/http'
 import { JURISDICTION_CODES } from '../services/reference'
 import { ACCEPTED_TYPES, cleanText, detectKind, extractWithOcr } from '../services/extract'
@@ -34,7 +35,7 @@ const metaSchema = z.object({
 })
 const dateParam = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
-const isPlatformAdmin = (c: Ctx) => c.get('deps').config.platformAdminEmails.includes(auth(c).user.email.toLowerCase())
+const isPlatformAdmin = (c: Ctx) => isPlatformAdminUser(c.get('deps').config, auth(c).user)
 
 // Firms curate a private library; platform admins curate the shared library visible to every firm.
 function assertCanEdit(c: Ctx, source: { org_id: string | null }) {
