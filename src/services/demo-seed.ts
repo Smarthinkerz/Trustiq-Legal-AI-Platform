@@ -185,7 +185,7 @@ export async function seedDemoFirm(call: SeedCall) {
   const time = [
     { case_id: cases.supply, minutes: 120, description: 'Review supply agreement and delivery records', work_date: date(-6) },
     { case_id: cases.supply, minutes: 90, description: 'Draft legal notice to supplier', work_date: date(-4) },
-    { case_id: cases.tower, minutes: 180, description: 'Analyse delay events against the programme', work_date: date(-3) },
+    { case_id: cases.tower, minutes: 180, description: 'Analyze delay events against the schedule', work_date: date(-3) },
     { case_id: cases.jv, minutes: 150, description: 'Draft shareholders agreement', work_date: date(-2) },
     { case_id: cases.employment, minutes: 60, description: 'Initial consultation with client', work_date: date(-1) }
   ]
