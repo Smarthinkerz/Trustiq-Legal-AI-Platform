@@ -134,7 +134,7 @@ reportsRoutes.get('/insights/export', queryParams(periodSchema.extend({ section:
   const q = c.req.valid('query')
   const d = await insightsFor(c, q)
   const rows: unknown[][] = q.section === 'lawyers'
-    ? [['Lawyer', 'Hours', 'Billable hours', 'Utilisation %', `Recorded value (${d.currency})`, `Billed value (${d.currency})`, 'Realisation %', 'Open matters', 'Overdue tasks'],
+    ? [['Lawyer', 'Hours', 'Billable hours', 'Billable share %', `Recorded value (${d.currency})`, `Billed value (${d.currency})`, 'Realization %', 'Open matters', 'Overdue tasks'],
       ...d.lawyers.map((l) => [l.name, (l.minutes / 60).toFixed(2), (l.billable_minutes / 60).toFixed(2), l.utilisation_pct, l.recorded_value, l.billed_value, l.realization_pct, l.open_matters, l.overdue_tasks])]
     : [['Client', 'Client (Arabic)', `Invoiced (${d.currency})`, `Collected (${d.currency})`, `Outstanding (${d.currency})`, 'Share of billing %', 'Open matters'],
       ...d.clients.map((cl) => [cl.name, cl.name_ar, cl.invoiced, cl.collected, cl.outstanding, cl.share_pct, cl.open_matters])]
