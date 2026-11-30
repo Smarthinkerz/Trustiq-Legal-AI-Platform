@@ -15,4 +15,10 @@ describe('static assets', () => {
     expect((await ctx.app.request('/static/app.css')).status).toBe(200)
     expect((await ctx.app.request('/static/favicon.svg')).status).toBe(200)
   })
+
+  it('has no placeholder branding routes; firm branding lives under /api/org/branding', async () => {
+    const { existsSync } = await import('node:fs')
+    expect(existsSync('src/routes/branding.ts')).toBe(false)
+    expect((await ctx.app.request('/api/branding/assets')).status).not.toBe(200)
+  })
 })
