@@ -31,8 +31,9 @@ const pick = (lang: Lang, en: string | null | undefined, ar: string | null | und
 // Body and excerpt follow the language of the title shown, so the card never mixes languages.
 const contentLang = (lang: Lang, p: BlogPost): Lang => (lang === 'ar' ? (p.title_ar || !p.title ? 'ar' : 'en') : (p.title || !p.title_ar ? 'en' : 'ar'))
 const field = (p: BlogPost, l: Lang, k: 'title' | 'excerpt' | 'body') => (l === 'ar' ? p[`${k}_ar`] : p[k]) ?? ''
+// TrustiqLegal publishes from Muscat: show the Muscat day whatever the server's own time zone is.
 const fmtDate = (d: string | Date, lang: Lang, day = true) =>
-  new Intl.DateTimeFormat(lang === 'ar' ? 'ar-OM-u-nu-latn' : 'en-GB', { year: 'numeric', month: 'long', ...(day ? { day: 'numeric' } : {}) }).format(new Date(d))
+  new Intl.DateTimeFormat(lang === 'ar' ? 'ar-OM-u-nu-latn' : 'en-GB', { year: 'numeric', month: 'long', ...(day ? { day: 'numeric' } : {}), timeZone: 'Asia/Muscat' }).format(new Date(d))
 const blogBase = (lang: Lang) => (lang === 'ar' ? '/ar/blog' : '/blog')
 export const mediaPath = (id: string) => `/blog-media/${id}`
 
