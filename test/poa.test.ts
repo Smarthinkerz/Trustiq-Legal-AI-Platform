@@ -24,7 +24,7 @@ describe('power of attorney drafts', () => {
     expect(paras[0]!.en).toBe('Al Noor Trading LLC, commercial registration no. 1234567, represented by Omar in their capacity as manager (ID no. 99) ("the principal") hereby appoints the advocates Salim Al Harthy (advocate registration no. B-101), Sara of Al Noor Advocates, jointly or severally, as its attorneys:')
     expect(paras[0]!.ar).toMatch(/^إن شركة النور للتجارة، .*ويمثلها عمر بصفته مديراً .*توكل بموجب هذا المحامين/)
     expect(paras[1]!.en).toContain('case no. 123/2026 before Primary Court, Muscat against Gulf Builders LLC')
-    expect(paras[2]!.en).toBe('2. The attorneys are expressly authorised to: settle and conciliate; receive money, cheques and documents on the principal\'s behalf and give receipts.')
+    expect(paras[2]!.en).toBe('2. The attorneys are expressly authorized to: settle and conciliate; receive money, cheques and documents on the principal\'s behalf and give receipts.')
     expect(paras[2]!.ar).toBe('2. وللوكلاء صراحةً حق: الصلح، قبض المبالغ والشيكات والمستندات باسم الموكل والتوقيع بالاستلام.')
     expect(paras[3]!.ar).toBe('3. وللوكلاء حق توكيل الغير من المحامين في كل أو بعض ما ذُكر.')
     expect(paras.at(-1)!.en).toBe('This power of attorney is valid until 31/12/2027.')

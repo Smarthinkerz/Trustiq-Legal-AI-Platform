@@ -46,4 +46,16 @@ describe('public copy', () => {
       expect(visibleText(html).match(DASH), path).toBeNull()
     }
   })
+
+  it('server generated English labels and checklist steps use American spelling', async () => {
+    const { CHECKLISTS } = await import('../src/services/reference')
+    const steps = Object.values(CHECKLISTS).flat().map((s) => s.en)
+    expect(steps.filter((t) => BRITISH.test(t))).toEqual([])
+    const { readFileSync } = await import('node:fs')
+    // English strings shown to people from these modules (import warnings, company roles, POA text, playbook).
+    for (const f of ['src/services/bulk-import.ts', 'src/services/corporate.ts', 'src/services/poa.ts', 'src/services/playbook.ts', 'src/routes/compare.ts']) {
+      const strings = readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, '').match(/(['`])(?:(?!\1)[^\\]|\\.)*\1/g) ?? []
+      expect(strings.filter((t) => /\s/.test(t) && BRITISH.test(t)), f).toEqual([])
+    }
+  })
 })

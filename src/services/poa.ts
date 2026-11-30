@@ -54,7 +54,7 @@ export function scopeClause(scope: Scope, d: Detail): Item {
       }
     case 'arbitration':
       return {
-        en: 'to represent the principal in arbitration proceedings before any arbitral institution or tribunal; to appoint arbitrators, file statements and evidence, attend hearings, and apply to set aside, recognise or enforce arbitral awards',
+        en: 'to represent the principal in arbitration proceedings before any arbitral institution or tribunal; to appoint arbitrators, file statements and evidence, attend hearings, and apply to set aside, recognize or enforce arbitral awards',
         ar: 'تمثيل الموكل في إجراءات التحكيم أمام أي مركز أو هيئة تحكيم، وتعيين المحكمين، وتقديم المذكرات والبينات، وحضور الجلسات، وطلب إبطال أحكام التحكيم أو الاعتراف بها أو تنفيذها'
       }
   }
@@ -105,7 +105,7 @@ export function poaText(o: { principal: Principal; agents: Agent[]; firm: string
   let n = 2
   if (o.special.length) {
     paras.push({
-      en: `${n++}. The attorney${several ? 's are' : ' is'} expressly authorised to: ${o.special.map((s) => SPECIAL_TEXT[s].en).join('; ')}.`,
+      en: `${n++}. The attorney${several ? 's are' : ' is'} expressly authorized to: ${o.special.map((s) => SPECIAL_TEXT[s].en).join('; ')}.`,
       ar: `${n - 1}. ${several ? 'وللوكلاء' : 'وللوكيل'} صراحةً حق: ${o.special.map((s) => SPECIAL_TEXT[s].ar).join('، ')}.`
     })
   }

@@ -148,7 +148,7 @@ export const STARTER_RULES: StarterRule[] = [
   },
   {
     category: 'dispute_resolution', severity: 'high', clause: 'arbitration',
-    en: ['Dispute resolution', 'Arbitration seated in the client\'s home GCC state under a recognised centre (OCCDRC, DIAC, SCCA, QICCA), or the courts of that state.', 'Arbitration seated in another GCC state party to the New York Convention, or at the ADGM Arbitration Centre.', 'Foreign courts with exclusive jurisdiction; unilateral option clauses for the counterparty only; no seat stated.'],
+    en: ['Dispute resolution', 'Arbitration seated in the client\'s home GCC state under a recognized center (OCCDRC, DIAC, SCCA, QICCA), or the courts of that state.', 'Arbitration seated in another GCC state party to the New York Convention, or at the ADGM Arbitration Centre.', 'Foreign courts with exclusive jurisdiction; unilateral option clauses for the counterparty only; no seat stated.'],
     ar: ['تسوية النزاعات', 'تحكيم مقره دولة العميل الخليجية لدى مركز معترف به (مركز عُمان للتوفيق والتحكيم التجاري، مركز دبي للتحكيم الدولي، المركز السعودي للتحكيم التجاري، مركز قطر الدولي)، أو محاكم تلك الدولة.', 'تحكيم مقره دولة خليجية أخرى منضمة لاتفاقية نيويورك، أو لدى مركز التحكيم في سوق أبوظبي العالمي.', 'اختصاص حصري لمحاكم أجنبية، أو شرط خيار لصالح الطرف الآخر وحده، أو عدم تحديد مقر التحكيم.']
   },
   {

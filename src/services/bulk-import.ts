@@ -181,24 +181,24 @@ export function buildRows(type: ImportType, rows: string[][], mapping: Record<st
       v.client = text('client', 200)
       const jRaw = cell(r, 'jurisdiction')
       const j = jRaw ? parseJurisdiction(jRaw) : defaults.jurisdiction
-      if (!j) warnings.push(`Jurisdiction "${jRaw}" was not recognised; the firm default was used`)
+      if (!j) warnings.push(`Jurisdiction "${jRaw}" was not recognized; the firm default was used`)
       v.jurisdiction = j ?? defaults.jurisdiction
       v.court = text('court', 200)
       v.opposing_party = text('opposing_party', 300)
       const pa = parsePracticeArea(cell(r, 'practice_area'))
-      if (pa === undefined) warnings.push(`Practice area "${cell(r, 'practice_area')}" was not recognised`)
+      if (pa === undefined) warnings.push(`Practice area "${cell(r, 'practice_area')}" was not recognized`)
       v.practice_area = pa ?? null
       const st = pick(cell(r, 'status'), STATUS_WORDS)
-      if (st === undefined) warnings.push(`Status "${cell(r, 'status')}" was not recognised; set to active`)
+      if (st === undefined) warnings.push(`Status "${cell(r, 'status')}" was not recognized; set to active`)
       v.status = st ?? 'active'
       const pr = pick(cell(r, 'priority'), PRIORITY_WORDS)
       v.priority = pr ?? 'medium'
       const dRaw = cell(r, 'opened_on')
       v.opened_on = dRaw ? parseDate(dRaw) : null
-      if (dRaw && !v.opened_on) warnings.push(`Date "${dRaw}" was not recognised; today was used`)
+      if (dRaw && !v.opened_on) warnings.push(`Date "${dRaw}" was not recognized; today was used`)
       const aRaw = cell(r, 'estimated_value')
       v.estimated_value = aRaw ? parseAmount(aRaw) : null
-      if (aRaw && v.estimated_value == null) warnings.push(`Amount "${aRaw}" was not recognised`)
+      if (aRaw && v.estimated_value == null) warnings.push(`Amount "${aRaw}" was not recognized`)
       const cur = cell(r, 'currency').toUpperCase().replace(/[^A-Z]/g, '')
       v.currency = (CURRENCIES as readonly string[]).includes(cur) ? cur : JURISDICTIONS.find((x) => x.code === v.jurisdiction)?.currency ?? defaults.currency
       const courtNo = text('court_number', 100)

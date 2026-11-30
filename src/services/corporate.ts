@@ -4,7 +4,7 @@ import { letterheadParagraphs, type Letterhead } from './export'
 
 // ---------------------------------------------------------------------------
 // Company secretarial (السجل المؤسسي): for corporate clients, the company's
-// particulars, its shareholders, directors, managers and authorised
+// particulars, its shareholders, directors, managers and authorized
 // signatories, and the recurring filings (commercial registration and chamber
 // renewals, AGM, accounts) kept on the calendar and rolled forward each year.
 // ---------------------------------------------------------------------------
@@ -17,7 +17,7 @@ export const DUE_SOON_DAYS = 30
 export const KIND_LABEL: Record<(typeof OBLIGATION_KINDS)[number], [string, string]> = {
   cr_renewal: ['Commercial registration renewal', 'تجديد السجل التجاري'],
   chamber_renewal: ['Chamber of commerce membership renewal', 'تجديد عضوية غرفة التجارة'],
-  licence_renewal: ['Licence renewal', 'تجديد الترخيص'],
+  licence_renewal: ['License renewal', 'تجديد الترخيص'],
   agm: ['Annual general meeting', 'اجتماع الجمعية العامة السنوي'],
   accounts: ['Audited accounts filing', 'إيداع الحسابات المدققة'],
   tax_return: ['Tax return', 'الإقرار الضريبي'],
@@ -25,7 +25,7 @@ export const KIND_LABEL: Record<(typeof OBLIGATION_KINDS)[number], [string, stri
 }
 const ROLE_LABEL: Record<(typeof PERSON_ROLES)[number], [string, string]> = {
   shareholder: ['Shareholder', 'شريك / مساهم'], director: ['Director', 'عضو مجلس الإدارة'], manager: ['Manager', 'مدير'],
-  signatory: ['Authorised signatory', 'مفوض بالتوقيع'], secretary: ['Secretary', 'أمين السر'], auditor: ['Auditor', 'مراقب الحسابات']
+  signatory: ['Authorized signatory', 'مفوض بالتوقيع'], secretary: ['Secretary', 'أمين السر'], auditor: ['Auditor', 'مراقب الحسابات']
 }
 const FORM_LABEL: Record<(typeof LEGAL_FORMS)[number], [string, string]> = {
   llc: ['Limited liability company', 'شركة محدودة المسؤولية'], spc: ['Single-person company', 'شركة الشخص الواحد'],

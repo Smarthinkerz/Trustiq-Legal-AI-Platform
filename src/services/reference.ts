@@ -129,7 +129,7 @@ export const CHECKLISTS: Record<string, { en: string; ar: string }[]> = {
     { en: 'Draft memorandum and articles of association', ar: 'صياغة عقد التأسيس والنظام الأساسي' },
     { en: 'Commercial registration filing', ar: 'تقديم طلب السجل التجاري' },
     { en: 'Open bank account and deposit capital', ar: 'فتح الحساب البنكي وإيداع رأس المال' },
-    { en: 'Post-registration licences and registrations', ar: 'التراخيص والتسجيلات اللاحقة للتأسيس' }
+    { en: 'Post-registration licenses and registrations', ar: 'التراخيص والتسجيلات اللاحقة للتأسيس' }
   ],
   real_estate: [
     { en: 'Title deed and encumbrance search', ar: 'التحقق من سند الملكية والرهونات' },
@@ -141,7 +141,7 @@ export const CHECKLISTS: Record<string, { en: string; ar: string }[]> = {
     { en: 'Engagement letter and conflict check', ar: 'خطاب التكليف وفحص التعارض' },
     { en: 'Gather commercial terms and draft agreement', ar: 'جمع الشروط التجارية وصياغة الاتفاقية' },
     { en: 'Run AI risk review on draft', ar: 'إجراء مراجعة المخاطر بالذكاء الاصطناعي للمسودة' },
-    { en: 'Negotiate and finalise', ar: 'التفاوض والإنهاء' },
+    { en: 'Negotiate and finalize', ar: 'التفاوض والإنهاء' },
     { en: 'Arrange signing and archive executed copy', ar: 'ترتيب التوقيع وأرشفة النسخة الموقعة' }
   ],
   family: [
