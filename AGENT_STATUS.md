@@ -2,7 +2,44 @@
 
 ## Run 2026-11-30 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-11-30 17:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-11-30 18:12 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (5fdccbb): npm ci, typecheck, CSS build and full suite pass (78 files, 358 tests); npm audit 0. No lint script in the repo.
+- Org and workspace routes (roles, firm isolation, templates, search, conflicts), date formatting without an explicit time zone, dash characters in server generated output, unmounted route modules.
+- Findings: template {{today}} used the host zone (a UTC host dated letters the previous day from midnight to 04:00 Muscat); about 40 en and em dashes in emails, calendar titles, file names and generated documents; "colour" in a branding error; an unmounted placeholder branding module that faked logo uploads; one intermittently failing test (secret box tamper check).
+
+### Fixed and merged (merge commits, PR CI green, combined tree also run locally: 80 files, 370 tests passing)
+- #98 Template {{today}} uses the matter's court zone (or the firm's home jurisdiction); digest all day items formatted in UTC. New test: test/template-date.test.ts (forces a UTC process zone, clock at 01:30 Muscat).
+- #99 Role and firm isolation tests for org and workspace routes (8 tests). Branding message now says "color". New test: test/org-workspace-access.test.ts.
+- #100 No dash characters in email subjects and bodies, calendar and deadline titles, signed file names and generated documents (closing letter, hearing preparation, court roll, originals receipt, cheques demand, resolutions, POA signer). Divider between English and Arabic email parts is now "* * *". Guard added to test/public-copy.test.ts. Invoice and subscription text not touched (payments adjacent).
+- #101 Secret box tamper test now flips a ciphertext bit (was flaky).
+- #102 Removed unmounted src/routes/branding.ts placeholder; guard in test/legacy-assets.test.ts.
+- Main now cba8cfb. CI on main passed.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from this workspace (connection fails). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- None from this agent.
+
+### Needs Fathi
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents (src/services/export.ts, src/routes/billing.ts, src/routes/funds.ts) and the subscription description still contain dash separators. They are payments adjacent, so the agent left them: approve a copy only change if wanted.
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /developers and landing pages.
+2. Remaining dash characters and British spellings in AI facing help text that reaches users through the assistant (src/services/platform-help.ts: "trade licence", "authorise", "labour") and demo seed data (src/services/demo-seed.ts: "Analyse", "programme").
+3. More missing route tests: subscription (read only checks, no payments code changes), admin console actions, imports, integrations.
+4. Scan remaining Intl.DateTimeFormat and toISOString().slice(0, 10) uses in generated documents for host zone assumptions (hearing-prep facts, export dates).
+5. Apply the empty marker decision once Fathi answers.
+6. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-11-30 (third run of the day, Muscat, UTC+4)
 - Started: 2026-11-30 11:21 Muscat
