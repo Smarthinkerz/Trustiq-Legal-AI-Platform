@@ -1,6 +1,7 @@
 import { PRACTICE_AREAS } from '../services/reference'
 import { plainText, practiceAreaName, renderArticle } from '../services/website'
 import type { MediaRef } from '../services/blog-media'
+import { zoneFor } from '../services/hearings'
 import { esc } from './layout'
 
 // ---------------------------------------------------------------------------
@@ -32,6 +33,8 @@ export type PublicSite = {
   chatbot_enabled: boolean
   chatbot_greeting: string | null
   chatbot_greeting_ar: string | null
+  // The firm's home jurisdiction, so article dates follow the firm's own calendar day.
+  default_jurisdiction?: string | null
 }
 
 export type PublicPost = {
@@ -85,8 +88,9 @@ const HEX = /^#[0-9a-f]{6}$/i
 const color = (v: string, fallback: string) => (HEX.test(v) ? v : fallback)
 // Picks the text for the page language, falling back to the other language.
 const pick = (lang: Lang, en: string | null | undefined, ar: string | null | undefined) => (lang === 'ar' ? ar || en : en || ar) || ''
-const fmtDate = (d: string | Date, lang: Lang) =>
-  new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(d))
+// published_at is a moment in time: show the day it was where the firm is, not the UTC day.
+const fmtDate = (d: string | Date, lang: Lang, site: PublicSite) =>
+  new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en-GB', { dateStyle: 'long', timeZone: zoneFor(site.default_jurisdiction) }).format(new Date(d))
 const firmName = (s: PublicSite, lang: Lang) => pick(lang, s.firm_name, s.firm_name_ar)
 const withLang = (path: string, lang: Lang) => (lang === 'ar' ? `${path}${path.includes('?') ? '&' : '?'}lang=ar` : path)
 
@@ -167,7 +171,7 @@ function page(o: PageOpts) {
 </html>`
 }
 
-function postCard(p: PublicPost, base: string, lang: Lang) {
+function postCard(p: PublicPost, base: string, lang: Lang, site: PublicSite) {
   const t = copy[lang]
   const title = pick(lang, p.title, p.title_ar)
   // Prefer a summary in the same language as the title shown.
@@ -175,7 +179,7 @@ function postCard(p: PublicPost, base: string, lang: Lang) {
   const excerpt = own ? own[0] || plainText(own[1], 220) : pick(lang, p.excerpt, p.excerpt_ar) || plainText(pick(lang, p.body, p.body_ar), 220)
   const cover = p.cover_media_id ? `<a href="${withLang(`${base}/blog/${p.slug}`, lang)}" class="-mx-5 -mt-5 mb-4 block aspect-[16/9] overflow-hidden rounded-t-xl bg-slate-100" tabindex="-1" aria-hidden="true"><img src="${base}/media/${esc(p.cover_media_id)}" alt="" loading="lazy" class="w-full h-full object-cover" /></a>` : ''
   return `<article class="border border-slate-200 rounded-xl p-5 flex flex-col">
-    ${cover}<time class="text-xs text-slate-500" datetime="${new Date(p.published_at).toISOString()}">${fmtDate(p.published_at, lang)}</time>
+    ${cover}<time class="text-xs text-slate-500" datetime="${new Date(p.published_at).toISOString()}">${fmtDate(p.published_at, lang, site)}</time>
     <h3 class="font-semibold text-lg mt-1" dir="auto"><a class="hover:underline" href="${withLang(`${base}/blog/${p.slug}`, lang)}">${esc(title)}</a></h3>
     <p class="text-slate-600 mt-2 flex-1" dir="auto">${esc(excerpt)}</p>
     <a class="firm-text text-sm font-semibold mt-3" href="${withLang(`${base}/blog/${p.slug}`, lang)}">${t.readMore} <i class="fas fa-arrow-right rtl:rotate-180 text-xs"></i></a>
@@ -223,7 +227,7 @@ export function firmHomePage(o: Common & { posts: PublicPost[]; status?: 'sent' 
   ${o.posts.length ? `<section class="max-w-6xl mx-auto px-4 py-14">
     <div class="flex flex-wrap items-end justify-between gap-3"><h2 class="text-2xl font-bold firm-text">${t.latest}</h2>
       <a class="firm-text font-semibold text-sm" href="${withLang(`${base}/blog`, lang)}">${t.allPosts}</a></div>
-    <div class="mt-6 grid md:grid-cols-3 gap-5">${o.posts.slice(0, 3).map((p) => postCard(p, base, lang)).join('')}</div>
+    <div class="mt-6 grid md:grid-cols-3 gap-5">${o.posts.slice(0, 3).map((p) => postCard(p, base, lang, o.site)).join('')}</div>
   </section>` : ''}
   <section id="contact" class="bg-slate-50 border-t border-slate-100">
     <div class="max-w-6xl mx-auto px-4 py-14 grid lg:grid-cols-5 gap-10">
@@ -274,7 +278,7 @@ export function firmBlogPage(o: Common & { posts: PublicPost[] }) {
   const body = `<section class="max-w-6xl mx-auto px-4 py-12">
     <h1 class="text-3xl font-bold firm-text">${t.blogTitle}</h1>
     <p class="text-slate-600 mt-2">${t.blogIntro}</p>
-    ${o.posts.length ? `<div class="mt-8 grid md:grid-cols-2 lg:grid-cols-3 gap-5">${o.posts.map((p) => postCard(p, base, lang)).join('')}</div>`
+    ${o.posts.length ? `<div class="mt-8 grid md:grid-cols-2 lg:grid-cols-3 gap-5">${o.posts.map((p) => postCard(p, base, lang, o.site)).join('')}</div>`
       : `<p class="mt-8 text-slate-500">${t.noPosts}</p>`}
   </section>`
   return page({ ...o, body, path: `${base}/blog`, otherPath: withLang(`${base}/blog`, lang === 'ar' ? 'en' : 'ar'), title: `${t.blogTitle} | ${firmName(site, lang)}`, description: t.blogIntro })
@@ -290,7 +294,7 @@ export function firmPostPage(o: Common & { post: PublicPost; media?: (id: string
   const body = `<article class="max-w-3xl mx-auto px-4 py-12">
     <a class="firm-text text-sm font-semibold" href="${withLang(`${base}/blog`, lang)}"><i class="fas fa-arrow-left rtl:rotate-180 me-1"></i>${t.back}</a>
     <h1 class="text-3xl sm:text-4xl font-bold mt-4 leading-tight" dir="auto">${esc(title)}</h1>
-    <p class="text-sm text-slate-500 mt-3">${t.published} <time datetime="${new Date(post.published_at).toISOString()}">${fmtDate(post.published_at, lang)}</time></p>
+    <p class="text-sm text-slate-500 mt-3">${t.published} <time datetime="${new Date(post.published_at).toISOString()}">${fmtDate(post.published_at, lang, o.site)}</time></p>
     ${post.ai_assisted ? `<p class="text-xs text-slate-400 mt-1">${t.aiAssisted}</p>` : ''}
     ${post.cover_media_id ? `<img src="${base}/media/${esc(post.cover_media_id)}" alt="${esc(post.cover_alt || title)}" class="mt-6 w-full aspect-[16/9] object-cover rounded-xl bg-slate-100" />` : ''}
     <div class="article mt-6 text-slate-800 text-[1.05rem]" dir="auto">${renderArticle(content, o.media)}</div>
