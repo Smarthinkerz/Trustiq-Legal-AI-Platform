@@ -58,4 +58,22 @@ describe('public copy', () => {
       expect(strings.filter((t) => /\s/.test(t) && BRITISH.test(t)), f).toEqual([])
     }
   })
+
+  it('emails, calendar titles and generated documents have no dash characters', async () => {
+    const { readFileSync } = await import('node:fs')
+    // Modules whose strings reach clients and firms as email subjects and bodies, calendar entries, file names or document text.
+    const files = [
+      'src/routes/document-requests.ts', 'src/services/document-requests.ts', 'src/routes/signatures.ts', 'src/services/signatures.ts',
+      'src/services/hearings.ts', 'src/services/matter-finance.ts', 'src/routes/settlement.ts', 'src/routes/notices.ts', 'src/routes/judgments.ts',
+      'src/services/experts.ts', 'src/services/leases.ts', 'src/services/cheques.ts', 'src/services/originals.ts', 'src/services/roll.ts',
+      'src/services/jobs.ts', 'src/services/google-calendar.ts', 'src/services/corporate.ts', 'src/routes/closing.ts', 'src/routes/hearing-prep.ts',
+      'src/routes/poa.ts', 'src/routes/client-updates.ts', 'src/routes/firm-site.ts', 'src/services/arbitration.ts', 'src/services/resolutions.ts',
+      'src/services/time-capture.ts'
+    ]
+    for (const f of files) {
+      // A lone '—' is the empty value marker in tables, kept until its replacement is decided.
+      const code = readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/'—'/g, "''")
+      expect(code.split('\n').filter((l) => DASH.test(l)), f).toEqual([])
+    }
+  })
 })

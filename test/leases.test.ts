@@ -38,7 +38,7 @@ describe('leases', () => {
     expect(lease).toMatchObject({ currency: 'OMR', notice_by: gulfDay(-40), days_to_end: 20, arrears: 8000, collected: 0 })
     const ev = await ctx.db.query(`SELECT title, kind, case_id FROM events WHERE id = ANY($1::uuid[]) ORDER BY starts_at`, [[lease.end_event_id, lease.notice_event_id]])
     expect(ev.map((e: any) => e.title)).toEqual([
-      'Last day for lease notice – Shop 4, Al Khuwair Tower (Al Noor Properties LLC)', 'Lease expires – Shop 4, Al Khuwair Tower (Al Noor Properties LLC)'
+      'Last day for lease notice: Shop 4, Al Khuwair Tower (Al Noor Properties LLC)', 'Lease expires: Shop 4, Al Khuwair Tower (Al Noor Properties LLC)'
     ])
     expect(ev.every((e: any) => e.kind === 'deadline' && e.case_id === k.id)).toBe(true)
     expect((await owner.get('/api/dashboard')).data.counts.leases_notice).toBe(1)

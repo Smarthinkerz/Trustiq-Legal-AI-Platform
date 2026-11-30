@@ -77,7 +77,7 @@ export type Obligation = { id: string; client_id: string; kind: (typeof OBLIGATI
 
 // Keeps one all-day deadline on the firm calendar per obligation; completes it when done.
 export async function syncObligationEvent(q: Queryable, o: { orgId: string; userId: string; clientName: string; ob: Obligation }) {
-  const title = `${o.ob.title} – ${o.clientName}`
+  const title = `${o.ob.title}: ${o.clientName}`
   const note = o.ob.notes || `Corporate filing for ${o.clientName}. Check the date with the registry and the company's constitutional documents.`
   const open = !o.ob.done_on
   if (o.ob.event_id) {
@@ -144,7 +144,7 @@ export async function renderRegisterDocx(o: {
   ] })
   const doc = new Document({
     creator: o.firmName,
-    title: `Register of shareholders and officers – ${o.company.name}`,
+    title: `Register of shareholders and officers: ${o.company.name}`,
     sections: [{
       properties: { page: { margin: { top: 1000, bottom: 1000, left: 1000, right: 1000 } } },
       children: [

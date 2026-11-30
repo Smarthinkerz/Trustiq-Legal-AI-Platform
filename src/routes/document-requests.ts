@@ -67,7 +67,7 @@ documentRequestsRoutes.post('/', jsonBody(z.object({
   })
   await audit(c, 'document_request.created', 'document_request', id, { items: b.items.length })
   const firm = await firmName(c, org.id)
-  const emailed = await emailClientPortalUsers({ db, mailer, config, log }, org.id, b.client_id, `Documents requested: ${b.title.slice(0, 80)} – ${firm}`,
+  const emailed = await emailClientPortalUsers({ db, mailer, config, log }, org.id, b.client_id, `Documents requested: ${b.title.slice(0, 80)} | ${firm}`,
     requestEmailLines(firm, b.title, b.items.map((i) => i.label), { message: b.message, due: b.due_date }))
   return c.json({ ...(await loadDocumentRequest(db, org.id, id)), portal_users: await portalUserCount(c, org.id, b.client_id), emailed }, 201)
 })
@@ -102,10 +102,10 @@ documentRequestsRoutes.post('/:id/items/:itemId/review', jsonBody(z.object({ acc
   await audit(c, b.accepted ? 'document_request.item_accepted' : 'document_request.item_returned', 'document_request', id, { item: itemId })
   if (!b.accepted) {
     const firm = await firmName(c, org.id)
-    await emailClientPortalUsers({ db, mailer, config, log }, org.id, item.client_id, `Please upload again: ${item.label.slice(0, 80)} – ${firm}`, [
+    await emailClientPortalUsers({ db, mailer, config, log }, org.id, item.client_id, `Please upload again: ${item.label.slice(0, 80)} | ${firm}`, [
       `${firm} could not accept the document you uploaded for "${item.label}" (${item.title}).`,
       ...(b.reason ? [`Reason: ${b.reason}`] : []), 'Please sign in to your client portal and upload it again.',
-      '', '—', '', `لم يتمكن ${firm} من قبول المستند الذي رفعته لـ «${item.label}». يُرجى تسجيل الدخول إلى بوابة العملاء ورفعه مرة أخرى.`
+      '', '* * *', '', `لم يتمكن ${firm} من قبول المستند الذي رفعته لـ «${item.label}». يُرجى تسجيل الدخول إلى بوابة العملاء ورفعه مرة أخرى.`
     ])
   }
   return c.json(await loadDocumentRequest(db, org.id, id))
@@ -124,7 +124,7 @@ documentRequestsRoutes.post('/:id/remind', async (c) => {
   const missing = data.items.filter((i: any) => i.status === 'pending' || i.status === 'rejected').map((i: any) => i.label)
   if (!missing.length) throw conflict('The client has uploaded everything; review the uploads instead.')
   const firm = await firmName(c, org.id)
-  const emailed = await emailClientPortalUsers({ db, mailer, config, log }, org.id, r.client_id, `Reminder: documents requested – ${firm}`,
+  const emailed = await emailClientPortalUsers({ db, mailer, config, log }, org.id, r.client_id, `Reminder: documents requested | ${firm}`,
     requestEmailLines(firm, r.title, missing, { due: r.due_date ? new Date(r.due_date).toISOString().slice(0, 10) : null, reminder: true }))
   await db.query('UPDATE document_requests SET last_reminded_at = now() WHERE id = $1', [id])
   await audit(c, 'document_request.reminded', 'document_request', id)

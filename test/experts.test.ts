@@ -25,9 +25,9 @@ describe('expert referrals', () => {
     expect(r).toMatchObject({ stage: 'appointed', currency: 'AED', fee_amount: 15000, next_deadline: { key: 'fee', date: plus(today, 2), days_left: 2 } })
     let evs = await eventsOf(r.event_ids)
     expect(evs.map((e: any) => [e.title, e.day, !!e.completed_at])).toEqual([
-      [`Expert fee deposit due – ${k.reference}`, plus(today, 2), false],
-      [`Submissions to the expert due – ${k.reference}`, plus(today, 10), false],
-      [`Expert report due – ${k.reference}`, plus(today, 40), false]
+      [`Expert fee deposit due: ${k.reference}`, plus(today, 2), false],
+      [`Submissions to the expert due: ${k.reference}`, plus(today, 10), false],
+      [`Expert report due: ${k.reference}`, plus(today, 40), false]
     ])
     expect((await c.get('/api/dashboard')).data.counts.expert_deadlines).toBe(1)
 
@@ -40,7 +40,7 @@ describe('expert referrals', () => {
     const filed = await c.patch(`/api/experts/${r.id}`, { report_filed_on: today, objection_days: 7, report_result: 'partly', report_summary: 'Defects confirmed; cost lower than claimed.' })
     expect(filed.data.referral).toMatchObject({ stage: 'report_filed', objection_due: plus(today, 7), next_deadline: { key: 'objection', days_left: 7 } })
     evs = await eventsOf(filed.data.referral.event_ids)
-    expect(evs.filter((e: any) => !e.completed_at).map((e: any) => e.title)).toEqual([`Objections to expert report due – ${k.reference}`])
+    expect(evs.filter((e: any) => !e.completed_at).map((e: any) => e.title)).toEqual([`Objections to expert report due: ${k.reference}`])
 
     // Moving the report date moves the objections deadline; a typed deadline wins.
     expect((await c.patch(`/api/experts/${r.id}`, { report_filed_on: plus(today, -1) })).data.referral.objection_due).toBe(plus(today, 6))

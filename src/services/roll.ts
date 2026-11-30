@@ -92,8 +92,8 @@ export async function renderRollDocx(o: { lang: 'en' | 'ar'; from: string; to: s
   const head = new TableRow({ tableHeader: true, children: [L.time, L.matter, L.parties, L.attends, L.last, L.todo].map((h, n) => cell([h[i]], { bold: true, shade: 'E2E8F0', width: widths[n]! })) })
 
   const body: (Paragraph | Table)[] = [
-    para(`${L.title[i]} – ${o.firmName}`, { bold: true, size: 30, color, after: 60 }),
-    para(`${L.period[i]}: ${o.from === o.to ? fmtDay(o.from, o.lang) : `${fmtDay(o.from, o.lang)} – ${fmtDay(o.to, o.lang)}`}${o.filterLabel ? `  ·  ${o.filterLabel}` : ''}  ·  ${o.items.length} ${L.count[i]}`, { size: 18, color: '555555', after: 200 })
+    para(`${L.title[i]} | ${o.firmName}`, { bold: true, size: 30, color, after: 60 }),
+    para(`${L.period[i]}: ${o.from === o.to ? fmtDay(o.from, o.lang) : `${fmtDay(o.from, o.lang)} ${o.lang === 'ar' ? 'إلى' : 'to'} ${fmtDay(o.to, o.lang)}`}${o.filterLabel ? `  ·  ${o.filterLabel}` : ''}  ·  ${o.items.length} ${L.count[i]}`, { size: 18, color: '555555', after: 200 })
   ]
   for (const d of groupRoll(o.items)) {
     body.push(para(`${fmtDay(d.day, o.lang)}  ·  ${hijri(d.day)}`, { bold: true, size: 24, color, after: 80 }))

@@ -43,7 +43,7 @@ describe('settlement negotiations', () => {
     const low = await c.post(`/api/settlement/case/${k.id}`, { direction: 'theirs', amount: 70000, made_on: plus(today, -2), expires_on: plus(today, 2), terms: 'Payment in 3 instalments' })
     expect(low.data.offer).toMatchObject({ status: 'open', outside_authority: true, days_left: 2 })
     const ev = await ctx.db.one('SELECT title, completed_at FROM events WHERE id = $1', [low.data.offer.event_id])
-    expect(ev).toMatchObject({ title: `Settlement offer expires – ${k.reference}`, completed_at: null })
+    expect(ev).toMatchObject({ title: `Settlement offer expires: ${k.reference}`, completed_at: null })
     expect((await c.get('/api/dashboard')).data.counts.offers_expiring).toBe(1)
 
     const view = await c.get(`/api/settlement/case/${k.id}`)

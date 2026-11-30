@@ -153,7 +153,7 @@ export async function renderResolutionDocx(o: { firmName: string; letterhead: Le
   for (let i = 0; i < o.signers.length; i += 2) rows.push(new TableRow({ children: [sign(o.signers[i]!), o.signers[i + 1] ? sign(o.signers[i + 1]!) : cell([p('', false)])] }))
   const doc = new Document({
     creator: o.firmName,
-    title: `${t.en} No. ${o.number} – ${o.company}`,
+    title: `${t.en} No. ${o.number}: ${o.company}`,
     sections: [{
       properties: { page: { margin: { top: 1000, bottom: 1000, left: 1000, right: 1000 } } },
       children: [...letterheadParagraphs(o.letterhead, false, 'Calibri', color), text, new Paragraph({ text: '' }),

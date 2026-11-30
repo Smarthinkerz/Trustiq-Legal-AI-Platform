@@ -123,7 +123,7 @@ export async function desiredItems(db: Queryable, userId: string, orgId: string,
   for (const e of events) {
     const start = new Date(e.starts_at)
     const description = [
-      e.reference && `${e.reference}${e.case_title ? ` – ${e.case_title}` : ''}`,
+      e.reference && `${e.reference}${e.case_title ? ` (${e.case_title})` : ''}`,
       e.notes,
       `${appUrl}/app#/calendar`
     ].filter(Boolean).join('\n\n')
@@ -175,7 +175,7 @@ export async function syncConnection(d: GoogleDeps, userId: string): Promise<{ c
       }
     }
     if (!calendarId) {
-      const cal = await api(d, token, 'POST', '/calendars', { summary: `TrustiqLegal – ${conn.org_name}`, description: 'Hearings, deadlines and tasks from TrustiqLegal. Changes made here are overwritten.' })
+      const cal = await api(d, token, 'POST', '/calendars', { summary: `TrustiqLegal | ${conn.org_name}`, description: 'Hearings, deadlines and tasks from TrustiqLegal. Changes made here are overwritten.' })
       calendarId = cal.id as string
       await db.query('UPDATE calendar_connections SET calendar_id = $2 WHERE user_id = $1', [userId, calendarId])
       await db.query('DELETE FROM calendar_sync_items WHERE user_id = $1', [userId])

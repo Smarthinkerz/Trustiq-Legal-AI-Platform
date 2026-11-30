@@ -125,8 +125,8 @@ const H: Record<string, [string, string]> = {
 // Plain text of the note for the Word export.
 export function prepText(o: { lang: 'en' | 'ar'; reference: string; title: string; date: string; court: string | null; note: PrepNote | null; checklist: CheckItem[]; last: { date: string; outcome: string; next_steps: string | null } | null }) {
   const h = (k: string) => H[k]![o.lang === 'ar' ? 1 : 0]
-  const out = [`${h('title')} – ${o.reference} ${o.title}`, `${o.date}${o.court ? ` – ${o.court}` : ''}`]
-  if (o.last) out.push('', h('last'), `${o.last.date}: ${o.last.outcome}${o.last.next_steps ? ` – ${o.last.next_steps}` : ''}`)
+  const out = [`${h('title')}: ${o.reference} ${o.title}`, `${o.date}${o.court ? `, ${o.court}` : ''}`]
+  if (o.last) out.push('', h('last'), `${o.last.date}: ${o.last.outcome}${o.last.next_steps ? `; ${o.last.next_steps}` : ''}`)
   if (o.note) out.push('', `[${h('ai')}]`)
   if (o.note?.summary) out.push('', h('summary'), o.note.summary)
   for (const k of ['objectives', 'arguments', 'requests', 'bring', 'risks', 'open_questions'] as const) {

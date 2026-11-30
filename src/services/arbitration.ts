@@ -47,7 +47,7 @@ const WHO: Record<Step['party'], string> = { us: 'Our side', them: 'Other side',
 // One calendar entry per step: hearings as hearings, the rest as deadlines; completed when done.
 export async function syncStepEvent(q: Queryable, o: { orgId: string; userId: string; reference: string; step: Step }) {
   const s = o.step
-  const title = `${s.title} – ${o.reference}`
+  const title = `${s.title}: ${o.reference}`
   const note = [`Arbitration step. Responsible: ${WHO[s.party]}.`, s.notes].filter(Boolean).join('\n')
   const kind = s.kind === 'hearing' ? 'hearing' : 'deadline'
   const open = !s.done_on

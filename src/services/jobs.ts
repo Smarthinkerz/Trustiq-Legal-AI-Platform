@@ -38,7 +38,7 @@ export async function buildIcs(db: Db, token: string, appUrl: string): Promise<s
         WHERE t.org_id = $1 AND t.assigned_to = $2 AND t.status <> 'done' AND t.due_date IS NOT NULL`, [user.org_id, user.id])
   ])
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TrustiqLegal//Calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    `X-WR-CALNAME:${icsEscape(`TrustiqLegal – ${user.org_name}`)}`, 'X-PUBLISHED-TTL:PT1H']
+    `X-WR-CALNAME:${icsEscape(`TrustiqLegal | ${user.org_name}`)}`, 'X-PUBLISHED-TTL:PT1H']
   const now = icsDateTime(new Date())
   for (const e of events) {
     const start = new Date(e.starts_at)

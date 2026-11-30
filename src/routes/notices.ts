@@ -80,7 +80,7 @@ async function loadNotice(db: Db, orgId: string, id: string): Promise<any> {
 async function syncDeadline(q: Queryable, o: { orgId: string; userId: string; reference: string; n: any }) {
   const n = o.n
   const open = !!n.response_due && OPEN.includes(n.status)
-  const title = n.direction === 'incoming' ? `Reply to notice due – ${o.reference}` : `Notice response period ends – ${o.reference}`
+  const title = n.direction === 'incoming' ? `Reply to notice due: ${o.reference}` : `Notice response period ends: ${o.reference}`
   const note = n.direction === 'incoming'
     ? `Last day to reply to the notice from ${n.party}: ${n.subject}`
     : `The period given to ${n.party} to respond ends. Decide the next step (claim, payment order, follow-up). Notice: ${n.subject}`

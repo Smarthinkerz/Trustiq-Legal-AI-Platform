@@ -78,7 +78,7 @@ closingRoutes.post('/case/:id', jsonBody(z.object({
       firmName: (lang === 'ar' && firm?.firm_name_ar) || firm?.firm_name || org.name
     })
     return insertDocument(q, {
-      orgId: org.id, userId: user.id, title: lang === 'ar' ? `خطاب إغلاق الملف – ${k.reference}` : `Closing letter – ${k.reference}`, docType: 'correspondence', language: lang,
+      orgId: org.id, userId: user.id, title: lang === 'ar' ? `خطاب إغلاق الملف: ${k.reference}` : `Closing letter: ${k.reference}`, docType: 'correspondence', language: lang,
       jurisdiction: k.jurisdiction, source: 'manual', content, caseId: k.id, clientId: k.client_id, sharedWithClient: b.letter.share_with_client
     })
   })

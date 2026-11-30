@@ -81,8 +81,8 @@ export async function suggestTime(db: Queryable, o: { orgId: string; userId: str
     out.push({ key, kind, case_id: r.case_id, case_reference: r.case_reference, case_title: r.case_title, currency: r.currency, work_date: r.day, minutes: roundTo6(minutes), description, detail })
   const span = (r: any, fallback: number) => (r.all_day || !r.ends_at ? fallback : Math.min(480, Math.max(6, (Date.parse(r.ends_at) - Date.parse(r.starts_at)) / 60_000)))
 
-  for (const r of hearings) add(r, `hearing:${r.id}`, 'hearing', span(r, 120), `${T.hearing[i]}${r.place ? ` – ${r.place}` : ''}`)
-  for (const r of meetings) add(r, `meeting:${r.id}`, 'meeting', span(r, 60), `${T.meeting[i]} – ${r.title}`)
+  for (const r of hearings) add(r, `hearing:${r.id}`, 'hearing', span(r, 120), `${T.hearing[i]}${r.place ? `: ${r.place}` : ''}`)
+  for (const r of meetings) add(r, `meeting:${r.id}`, 'meeting', span(r, 60), `${T.meeting[i]}: ${r.title}`)
   // Drafting time grows with length: about 15 minutes per 1,500 characters written by hand, a third of that with AI.
   for (const r of created) {
     const ai = r.source === 'ai'

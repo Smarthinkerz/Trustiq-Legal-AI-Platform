@@ -23,7 +23,7 @@ describe('judgments and enforcement', () => {
 
     // The deadline is an all-day calendar item on the case.
     const ev = await ctx.db.one('SELECT title, kind, all_day, completed_at FROM events WHERE id = $1', [j.appeal_event_id])
-    expect(ev).toMatchObject({ title: `Appeal deadline – ${k.reference}`, kind: 'deadline', all_day: true, completed_at: null })
+    expect(ev).toMatchObject({ title: `Appeal deadline: ${k.reference}`, kind: 'deadline', all_day: true, completed_at: null })
 
     // Deciding not to appeal clears it from the to-do list; moving the date updates it.
     await c.patch(`/api/judgments/${j.id}`, { appeal_decision: 'no_appeal' })

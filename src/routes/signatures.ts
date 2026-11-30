@@ -160,10 +160,10 @@ export async function signedCopy(db: Db, orgId: string, requestId: string, forma
   const original = format !== 'docx' && r.file_mime === 'application/pdf' ? await readFile(fileStore(), { data: r.file_data, key: r.file_key }) : null
   if (original) {
     const pdf = await renderSignedPdf(original, { ...copy, reference: String(r.id).slice(0, 8).toUpperCase() })
-    if (pdf) return { buf: Buffer.from(pdf), name: safeFileName(`${r.title} – ${suffix}`, 'pdf'), mime: 'application/pdf' }
+    if (pdf) return { buf: Buffer.from(pdf), name: safeFileName(`${r.title} (${suffix})`, 'pdf'), mime: 'application/pdf' }
   }
   const buf = await renderSignedDocx(copy)
-  return { buf, name: safeFileName(`${r.title} – ${suffix}`, 'docx'), mime: DOCX_MIME }
+  return { buf, name: safeFileName(`${r.title} (${suffix})`, 'docx'), mime: DOCX_MIME }
 }
 
 // Files the signed copy in Documents next to the original once everyone has signed.

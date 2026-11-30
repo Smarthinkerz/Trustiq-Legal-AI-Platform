@@ -37,12 +37,12 @@ export function clientUpdateText(o: {
   const part = (lang: 'en' | 'ar') => {
     const ar = lang === 'ar'
     const lines = [
-      ar ? `مستجدات القضية ${o.caseRef} – ${o.caseTitle}` : `Update on your case ${o.caseRef} – ${o.caseTitle}`,
+      ar ? `مستجدات القضية ${o.caseRef}: ${o.caseTitle}` : `Update on your case ${o.caseRef}: ${o.caseTitle}`,
       `${ar ? 'جلسة' : 'Hearing of'} ${when(o.hearingAt, lang, zone, o.hearingAllDay)}: ${LABELS[o.outcome][ar ? 1 : 0]}.`
     ]
-    if (o.next) lines.push(`${ar ? 'الجلسة القادمة' : 'Next hearing'}: ${when(o.next.at, lang, zone, o.next.allDay)}${o.next.location ? ` – ${o.next.location}` : ''}.`)
+    if (o.next) lines.push(`${ar ? 'الجلسة القادمة' : 'Next hearing'}: ${when(o.next.at, lang, zone, o.next.allDay)}${o.next.location ? `, ${o.next.location}` : ''}.`)
     lines.push(ar ? 'لأي استفسار، راسلنا عبر البوابة.' : 'If you have any questions, message us here in the portal.')
     return lines.join('\n')
   }
-  return `${part('en')}\n\n—\n\n${part('ar')}`
+  return `${part('en')}\n\n* * *\n\n${part('ar')}`
 }

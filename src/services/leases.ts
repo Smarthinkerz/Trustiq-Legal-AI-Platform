@@ -72,11 +72,11 @@ export async function syncLeaseEvents(q: Queryable, o: { orgId: string; userId: 
   const open = l.status === 'active'
   const end = await upsertEvent(q, {
     orgId: o.orgId, userId: o.userId, caseId: l.case_id, id: l.end_event_id, date: l.ends_on, open,
-    title: `Lease expires – ${l.property} (${o.clientName})`, note: `Lease with ${l.counterparty} ends. Agree renewal, hand-over or vacation in time.`
+    title: `Lease expires: ${l.property} (${o.clientName})`, note: `Lease with ${l.counterparty} ends. Agree renewal, hand-over or vacation in time.`
   })
   const notice = await upsertEvent(q, {
     orgId: o.orgId, userId: o.userId, caseId: l.case_id, id: l.notice_event_id, date: noticeBy(l.ends_on, l.notice_days), open,
-    title: `Last day for lease notice – ${l.property} (${o.clientName})`,
+    title: `Last day for lease notice: ${l.property} (${o.clientName})`,
     note: `Last day to notify ${l.counterparty} of non-renewal or new terms (${l.notice_days} days before expiry, as recorded on the lease). Check the period against the lease and the applicable law.`
   })
   return { end_event_id: end, notice_event_id: notice }
@@ -134,7 +134,7 @@ export async function renderNoticeDocx(o: {
     pair('______________________', '______________________')
   ] })
   const doc = new Document({
-    creator: o.firmName, title: `${title[0]} – ${o.property}`,
+    creator: o.firmName, title: `${title[0]}: ${o.property}`,
     sections: [{ properties: { page: { margin: { top: 1000, bottom: 1000, left: 1000, right: 1000 } } }, children: [...letterheadParagraphs(o.letterhead, false, 'Calibri', color), table] }]
   })
   return Packer.toBuffer(doc)

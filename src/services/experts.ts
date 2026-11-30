@@ -34,13 +34,13 @@ export function deadlines(r: Referral, reference: string) {
   const who = r.expert_name ? ` (${r.expert_name})` : ''
   const live = !r.closed
   return [
-    { key: 'fee' as const, date: r.fee_due, open: live && !r.fee_paid_on, title: `Expert fee deposit due – ${reference}`,
+    { key: 'fee' as const, date: r.fee_due, open: live && !r.fee_paid_on, title: `Expert fee deposit due: ${reference}`,
       note: `Deposit the expert's fee${who}. Payer: ${r.fee_payer.replace('_', ' ')}. Unpaid fees can lead the court to drop the referral.` },
-    { key: 'memo' as const, date: r.memo_due, open: live && !r.report_filed_on, title: `Submissions to the expert due – ${reference}`,
+    { key: 'memo' as const, date: r.memo_due, open: live && !r.report_filed_on, title: `Submissions to the expert due: ${reference}`,
       note: `Last day to give the expert${who} our memorandum and documents.` },
-    { key: 'report' as const, date: r.report_due, open: live && !r.report_filed_on, title: `Expert report due – ${reference}`,
+    { key: 'report' as const, date: r.report_due, open: live && !r.report_filed_on, title: `Expert report due: ${reference}`,
       note: `The expert${who} is due to file the report. Follow up with the expert or the court if it is late.` },
-    { key: 'objection' as const, date: r.objection_due, open: live && !!r.report_filed_on && !r.objections_filed_on, title: `Objections to expert report due – ${reference}`,
+    { key: 'objection' as const, date: r.objection_due, open: live && !!r.report_filed_on && !r.objections_filed_on, title: `Objections to expert report due: ${reference}`,
       note: `Last day to file objections (comments) on the expert report${who}. Check the period against the court's order and the applicable law.` }
   ]
 }
