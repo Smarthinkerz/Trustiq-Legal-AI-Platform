@@ -1,5 +1,47 @@
 # TrustIQ Legal agent status
 
+## Run 2026-11-30 (fifth run of the day, Muscat, UTC+4)
+- Started: 2026-11-30 23:21 Muscat
+- Finished: 2026-11-30 23:55 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (cba8cfb): npm ci, typecheck, CSS build and full suite pass (80 files, 370 tests); npm audit 0. No lint script in the repo.
+- AI assistant product help (src/services/platform-help.ts), demo seed data, partner analytics CSV, English app strings: British spellings and labels that do not match the app.
+- Date formatting without an explicit time zone across src (blog pages on firm websites and the TrustiqLegal blog).
+- API endpoints never exercised by a test (script over src/app.ts mounts vs test files). Untested: portal document upload and download, 2FA disable, auth preferences, library chunk read, Tap subscription return and webhook (payments, left alone).
+- Findings: assistant help told users to click "Summarise changes with AI" but the button says "Summarize changes with AI"; branding settings said "colour"; CSV headers "Utilisation %" and "Realisation %"; firm website article dates in UTC and platform blog dates in the server zone (a post published 00:00 to 04:00 Gulf time showed the previous day). Portal document and 2FA disable access checks reviewed in code and are correct; library chunk read is firm scoped.
+
+### Fixed and merged (merge commits, PR CI green, combined tree also run locally: 83 files, 377 tests passing)
+- #103 American English in assistant help, color settings labels, analytics CSV headers ("Billable share %", matching the app, and "Realization %") and demo seed. Copy guard extended (colour, utilis*, realis*, programme) and now covers platform-help, demo-seed and the reports route; new check that the help quotes the compare button label from the locale.
+- #104 Blog dates show the publisher's calendar day: firm websites use the firm's home jurisdiction zone, the platform blog uses Asia/Muscat. New test: test/blog-date-zone.test.ts.
+- #105 Tests for client portal document upload and download (shared only, other client and other firm 404, staff 403, own case only, file type checks). New test: test/portal-documents.test.ts.
+- #106 Tests for turning off two-factor authentication and auth preferences. New test: test/two-factor-disable.test.ts.
+- Main now 3ede375.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com still unreachable (proxy 502, host down). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- None from this agent.
+
+### Needs Fathi
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents (src/services/export.ts, src/routes/billing.ts, src/routes/funds.ts) and the subscription description still contain dash separators. Payments adjacent, left alone: approve a copy only change if wanted.
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug.
+2. AI prompt text written in British English (src/services/legal-prompts.ts "Summarise", lead-intake.ts "summarises", translation.ts, dictation.ts): check whether these steer English AI output to British spelling; if so, ask for American spelling in English output and test with the fake AI.
+3. Small test for GET /api/library/chunks/:id (own firm, shared library, other firm 404).
+4. Remaining toISOString().slice(0, 10) uses (46) that may reach people: review each quickly against gulfToday.
+5. Apply the empty marker decision once Fathi answers.
+6. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
+
 ## Run 2026-11-30 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-11-30 17:21 Muscat
 - Finished: 2026-11-30 18:12 Muscat
