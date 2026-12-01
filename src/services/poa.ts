@@ -142,7 +142,7 @@ export async function renderPoaDocx(o: { firmName: string; letterhead: Letterhea
     sections: [{
       properties: { page: { margin: { top: 1000, bottom: 1000, left: 1000, right: 1000 } } },
       children: [...letterheadParagraphs(o.letterhead, false, 'Calibri', color), body, new Paragraph({ text: '' }), sign, new Paragraph({ text: '' }),
-        p('Draft prepared by the firm for notarisation. The notary\'s own form and requirements prevail.', false, { size: 16 }),
+        p('Draft prepared by the firm for notarization. The notary\'s own form and requirements prevail.', false, { size: 16 }),
         p('مسودة أعدها المكتب لغرض التوثيق، ويُعتمد نموذج الكاتب بالعدل ومتطلباته.', true, { size: 16 })]
     }]
   })
