@@ -1,5 +1,9 @@
 # TrustIQ Legal agent status
 
+## Run 2026-12-01 (second run of the day, Muscat, UTC+4)
+- Started: 2026-12-01 11:21 Muscat
+- State: IN PROGRESS
+
 ## Run 2026-12-01 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-01 05:21 Muscat
 - Finished: 2026-12-01 05:59 Muscat
