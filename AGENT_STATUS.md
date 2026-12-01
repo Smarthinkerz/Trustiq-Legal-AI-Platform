@@ -2,7 +2,43 @@
 
 ## Run 2026-12-01 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-01 05:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-01 06:13 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (3ede375): npm ci, typecheck, CSS build and full suite pass (83 files, 377 tests); npm audit 0. No lint script in the repo.
+- AI prompt language rules across src/services (every English output instruction), British spellings inside prompt text, remaining toISOString().slice(0, 10) uses on timestamps that reach people or the AI, untested GET /api/library/chunks/:id.
+- Findings: client updates told the model to write "clear British English", and no other English prompt set a spelling rule, so client facing AI text could use British spelling; prompt wording said "Summarise", "organised", "notarisation"; the power of attorney footer said "notarisation". Enquiry "Received" date for the AI, the conversion note on a client and the saved AI case brief date used UTC (previous day from midnight to 04:00 Muscat).
+
+### Fixed and merged (merge commits, PR CI green, combined tree also run locally: 86 files, 386 tests passing)
+- #107 AI writes English with American spelling: one shared rule (src/lib/style.ts) on every English output instruction (assistant, analysis, drafting, case brief, compare, dictation, engagement letters, hearing prep, lead intake, playbook review, practice insights, client updates). Official names of laws, courts and authorities kept as written. Legal translation keeps its GCC legal English register. New test: test/ai-american-english.test.ts (also guards new prompts).
+- #108 Tests for reading a library passage (own firm, shared library, other firm 404 without leaking text, bad id 400, anonymous 401). New test: test/library-chunks.test.ts.
+- #109 Enquiry and brief dates use the Gulf calendar day (new gulfDate() helper). Signing link expiry kept in UTC on purpose (never overstates validity). New test: test/gulf-date.test.ts.
+- Main now 2079ab7. CI on main was still running at report time (each PR and the combined tree passed).
+
+### Verified live
+- NOT verified. app.trustiqlegal.com still unreachable (proxy 502, host down). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- None from this agent.
+
+### Needs Fathi
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents (src/services/export.ts, src/routes/billing.ts, src/routes/funds.ts) and the subscription description still contain dash separators. Payments adjacent, left alone: approve a copy only change if wanted.
+- New: should English legal translations (Arabic to English) also use American spelling? Left in GCC legal English register for now.
+
+### Next steps for the next run
+1. Confirm CI on main 2079ab7 passed. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug.
+2. Daily digest uses the UTC date for "today"; correct when sent at 04:00 UTC, but a late start after 20:00 UTC would date it a day early. Consider gulfToday there with a test.
+3. More missing route tests: subscription read only checks (no payments code changes), admin console actions, imports, integrations.
+4. en-GB date formatting in generated documents (closing, engagement, hearings, jobs): shows "24 October 2026", which matches the prompt rule; leave unless Fathi wants "October 24, 2026".
+5. Apply the empty marker decision once Fathi answers.
+6. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-11-30 (fifth run of the day, Muscat, UTC+4)
 - Started: 2026-11-30 23:21 Muscat
