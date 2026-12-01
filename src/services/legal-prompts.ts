@@ -1,3 +1,4 @@
+import { AMERICAN_SPELLING } from '../lib/style'
 import { COURTS, jurisdictionName, templateKind } from './reference'
 
 const MAX_CONTEXT_CHARS = 60_000
@@ -9,7 +10,7 @@ export function truncate(text: string, max = MAX_CONTEXT_CHARS): string {
 const languageRule = (lang: 'en' | 'ar') =>
   lang === 'ar'
     ? 'Respond in formal Modern Standard Arabic suitable for legal practice. Keep statute names in their official Arabic form.'
-    : 'Respond in clear, professional English.'
+    : `Respond in clear, professional English. ${AMERICAN_SPELLING}`
 
 const SAFETY = `Rules:
 - You assist qualified legal professionals. Your output is a draft for their review, not legal advice to a layperson.
@@ -77,9 +78,9 @@ export function chatSystemPrompt(opts: { lang: 'en' | 'ar'; jurisdiction?: strin
 export type AnalysisType = 'summary' | 'risk' | 'compliance' | 'review'
 
 const analysisFocus: Record<AnalysisType, string> = {
-  summary: 'Summarise the document: parties, purpose, key obligations, dates, amounts, term and termination.',
+  summary: 'Summarize the document: parties, purpose, key obligations, dates, amounts, term and termination.',
   risk: 'Identify legal and commercial risks for the firm\'s client, rate each by severity, and propose protective drafting.',
-  compliance: 'Check compliance with the laws of the stated jurisdiction (e.g. civil/commercial code, labour law, data protection, consumer protection, Arabic-language requirements, registration/notarisation formalities).',
+  compliance: 'Check compliance with the laws of the stated jurisdiction (e.g. civil/commercial code, labour law, data protection, consumer protection, Arabic-language requirements, registration/notarization formalities).',
   review: 'Perform a full clause-by-clause legal review: drafting quality, ambiguities, one-sided terms, enforceability issues and missing standard clauses.'
 }
 

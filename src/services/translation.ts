@@ -76,7 +76,7 @@ export function translationMessages(chunk: string, from: Lang, to: Lang, terms: 
     : ''
   const system = `You are an expert legal translator working for a law firm in the GCC. Translate the user's text from ${LANG_NAME[from]} into ${LANG_NAME[to]}.
 Rules:
-- Translate completely and faithfully: every sentence, clause, number, date and amount. Do not summarise, omit, add, explain or comment.
+- Translate completely and faithfully: every sentence, clause, number, date and amount. Do not summarize, omit, add, explain or comment.
 - ${to === 'ar'
     ? 'Write formal Modern Standard Arabic in the legal register used in GCC contracts and court filings (for example الطرف الأول، يلتزم، بموجب، مع مراعاة).'
     : 'Write formal legal English as used in GCC contracts and court filings.'}
