@@ -71,9 +71,13 @@ export async function buildIcs(db: Db, token: string, appUrl: string): Promise<s
 // ---------------------------------------------------------------------------
 
 const DIGEST_HOUR_UTC = 4 // 08:00 in Oman / UAE, 07:00 in KSA / Qatar / Kuwait / Bahrain
+// From 20:00 UTC it is already the next day in Oman and the UAE. A digest that missed its morning
+// (the app was down) waits for the next one rather than arriving after midnight dated a day behind.
+const DIGEST_LAST_HOUR_UTC = 20
 
 export async function runDailyDigest(db: Db, mailer: Mailer, config: Config, log: Logger, now = new Date()) {
-  if (!mailer.configured || now.getUTCHours() < DIGEST_HOUR_UTC) return 0
+  const hour = now.getUTCHours()
+  if (!mailer.configured || hour < DIGEST_HOUR_UTC || hour >= DIGEST_LAST_HOUR_UTC) return 0
   const today = now.toISOString().slice(0, 10)
   let sent = 0
   for (;;) {
