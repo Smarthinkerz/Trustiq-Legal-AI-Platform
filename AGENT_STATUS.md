@@ -2,7 +2,43 @@
 
 ## Run 2026-12-01 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-01 11:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-01 12:20 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (2079ab7): npm ci, typecheck, CSS build and full suite pass (86 files, 386 tests); npm audit 0. No lint script in the repo.
+- Daily digest date handling, how Postgres DATE values are parsed on the managed database versus the embedded one, SQL built from template strings (all interpolations are constants or column names; no injection found), test coverage of admin, imports, integrations and subscription routes (admin, imports, integrations already covered).
+- Findings: node-postgres turns DATE columns into midnight in the host zone, so on any host east of UTC every due date, expiry and hearing day printed with toISOString would be a day early (tests never saw it because the embedded database returns midnight UTC). The digest could send after midnight Muscat dated a day behind after a late start. Subscription routes had no anonymous, role or firm isolation tests.
+
+### Fixed and merged (merge commits, PR CI green, combined tree also run locally: 88 files, 393 tests passing)
+- #110 Postgres DATE columns parse as midnight UTC on any host (src/db/index.ts), matching the embedded database. Identical output on today's UTC host. New test: test/pg-date-parser.test.ts.
+- #111 Daily digest sends only from 08:00 to midnight Muscat (04:00 to 20:00 UTC); a missed digest waits for the next morning. New test: test/digest-window.test.ts.
+- Main now c110e35.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (no connection). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only: anonymous 401, lawyer and staff 403 with no provider call, firm isolation of payment history, unknown plan rejected). Left for Fathi because it covers checkout routes; safe to merge once CI is green.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents (src/services/export.ts, src/routes/billing.ts, src/routes/funds.ts) and the subscription and AI pack charge descriptions ("plan – 1 month") still contain dash separators. Payments adjacent, left alone: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling? Left in GCC legal English register for now.
+
+### Next steps for the next run
+1. Confirm CI on main (c110e35) passed; re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug.
+2. If Fathi merged #112, nothing else to do there; otherwise leave it open.
+3. With DATE values now UTC on every host, review remaining getDate/getMonth/toLocaleDateString uses on DATE columns that assume local midnight (search src for getDate( and setHours( on due_date, expires_on, due_on).
+4. Renewal reminder email date (runRenewalReminders uses UTC date of plan_expires_at): check whether it should show the Gulf date; it is subscription adjacent, so report rather than change.
+5. Apply the empty marker decision once Fathi answers.
+6. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-01 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-01 05:21 Muscat
