@@ -14,7 +14,7 @@
 - #107 AI writes English with American spelling: one shared rule (src/lib/style.ts) on every English output instruction (assistant, analysis, drafting, case brief, compare, dictation, engagement letters, hearing prep, lead intake, playbook review, practice insights, client updates). Official names of laws, courts and authorities kept as written. Legal translation keeps its GCC legal English register. New test: test/ai-american-english.test.ts (also guards new prompts).
 - #108 Tests for reading a library passage (own firm, shared library, other firm 404 without leaking text, bad id 400, anonymous 401). New test: test/library-chunks.test.ts.
 - #109 Enquiry and brief dates use the Gulf calendar day (new gulfDate() helper). Signing link expiry kept in UTC on purpose (never overstates validity). New test: test/gulf-date.test.ts.
-- Main now 2079ab7. CI on main was still running at report time (each PR and the combined tree passed).
+- Main now 2079ab7. CI on main passed.
 
 ### Verified live
 - NOT verified. app.trustiqlegal.com still unreachable (proxy 502, host down). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
@@ -33,7 +33,7 @@
 - New: should English legal translations (Arabic to English) also use American spelling? Left in GCC legal English register for now.
 
 ### Next steps for the next run
-1. Confirm CI on main 2079ab7 passed. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug.
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug.
 2. Daily digest uses the UTC date for "today"; correct when sent at 04:00 UTC, but a late start after 20:00 UTC would date it a day early. Consider gulfToday there with a test.
 3. More missing route tests: subscription read only checks (no payments code changes), admin console actions, imports, integrations.
 4. en-GB date formatting in generated documents (closing, engagement, hearings, jobs): shows "24 October 2026", which matches the prompt rule; leave unless Fathi wants "October 24, 2026".
