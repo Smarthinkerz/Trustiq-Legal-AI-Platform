@@ -26,10 +26,22 @@ function withOne<Q extends Queryable>(q: Q): Q & { one: Db['one'] } {
   })
 }
 
-async function createPostgres(url: string, ssl: boolean): Promise<Db> {
+const defaultDateParser = pg.types.getTypeParser(1082)
+
+// DATE values become midnight UTC, the same as the embedded database. The pg default is midnight
+// in the host's zone, so on a Gulf host every due date, expiry and hearing day printed one day early.
+export const parseDateColumn = (v: string): unknown =>
+  /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00Z`) : defaultDateParser(v)
+
+export function registerPgTypeParsers() {
   // Return BIGINT/COUNT as JS numbers and NUMERIC as floats; values in this app stay well below 2^53.
   pg.types.setTypeParser(20, (v) => Number(v))
   pg.types.setTypeParser(1700, (v) => Number(v))
+  pg.types.setTypeParser(1082, parseDateColumn)
+}
+
+async function createPostgres(url: string, ssl: boolean): Promise<Db> {
+  registerPgTypeParsers()
   const pool = new pg.Pool({
     connectionString: url,
     ssl: ssl ? { rejectUnauthorized: false } : undefined,
