@@ -16,7 +16,7 @@ import { JURISDICTION_CODES, PRACTICE_AREA_IDS } from '../services/reference'
 import { assertCanOpenCase, assertCanUseAi, recordAiUsage } from '../services/usage'
 import { normalizeWriterResult, RESERVED_SLUGS, SLUG_RE, slugify, WRITER_ACTIONS, writerMessages } from '../services/website'
 import { caseActivity } from './cases'
-import { gulfToday } from '../lib/dates'
+import { gulfDate, gulfToday } from '../lib/dates'
 
 const LEAD_STATUSES = ['new', 'contacted', 'converted', 'declined'] as const
 const email = z.string().trim().email().max(254).nullish().or(z.literal('')).transform((v) => v || null)
@@ -533,7 +533,7 @@ websiteRoutes.post('/leads/:id/convert', jsonBody(z.object({
     if (clientId) {
       if (!(await q.one('SELECT 1 FROM clients WHERE id = $1 AND org_id = $2', [clientId, org.id]))) throw badRequest('Selected client does not exist.')
     } else {
-      const notes = [`From website enquiry (${new Date(lead.created_at).toISOString().slice(0, 10)}).`, lead.message].filter(Boolean).join('\n\n')
+      const notes = [`From website enquiry (${gulfDate(lead.created_at)}).`, lead.message].filter(Boolean).join('\n\n')
       const cl = await q.one(
         `INSERT INTO clients (org_id, kind, name, name_ar, email, phone, notes, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
         [org.id, b.client!.kind, b.client!.name, b.client!.name_ar, b.client!.email, b.client!.phone, notes, user.id])

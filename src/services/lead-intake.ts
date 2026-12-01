@@ -6,7 +6,7 @@ import { parseJsonObject, truncate } from './legal-prompts'
 import { clientConflicts, findConflicts, opposingConflicts, type Blocking } from './conflicts'
 import { JURISDICTION_CODES, jurisdictionName, PRACTICE_AREAS, PRACTICE_AREA_IDS } from './reference'
 import { assertCanUseAi, recordAiUsage } from './usage'
-import { gulfToday } from '../lib/dates'
+import { gulfDate, gulfToday } from '../lib/dates'
 
 // ---------------------------------------------------------------------------
 // AI intake for website enquiries: reads what the person wrote, sorts it
@@ -50,7 +50,7 @@ export function intakeMessages(lead: LeadRow, firm: { jurisdiction: string }) {
     `Name: ${lead.name}`,
     lead.practice_area && `Area chosen on the form: ${lead.practice_area}`,
     `Language of the enquiry: ${lead.language === 'ar' ? 'Arabic' : 'English'}`,
-    `Received: ${new Date(lead.created_at as string).toISOString().slice(0, 10)}`,
+    `Received: ${gulfDate(lead.created_at)}`,
     `<enquiry>\n${truncate(lead.message ?? '(no message)', 8000)}\n</enquiry>`
   ].filter(Boolean).join('\n')
   return [{ role: 'system' as const, content: system }, { role: 'user' as const, content: user }]

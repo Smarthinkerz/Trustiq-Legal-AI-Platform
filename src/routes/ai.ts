@@ -1,3 +1,4 @@
+import { gulfDate } from '../lib/dates'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit, auth, requireRole, type AppEnv, type Ctx } from '../context'
@@ -387,7 +388,7 @@ aiRoutes.post('/cases/:id/brief/:briefId/save', async (c) => {
   if (b.document_id && (await db.query('SELECT 1 FROM documents WHERE id = $1', [b.document_id])).length) return c.json({ document: { id: b.document_id } })
   await assertCanCreateDocument(db, org)
   const ar = b.language === 'ar'
-  const content = briefText(b.content, b.language, b.reference, b.title, new Date(b.created_at).toISOString().slice(0, 10))
+  const content = briefText(b.content, b.language, b.reference, b.title, gulfDate(b.created_at))
   const document = await db.tx(async (q) => {
     const doc = await insertDocument(q, {
       orgId: org.id, userId: user.id, title: `${ar ? 'ملخص القضية' : 'Case brief'} – ${b.reference}`, docType: 'legal_memo', language: b.language,
