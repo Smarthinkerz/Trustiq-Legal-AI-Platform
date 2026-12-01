@@ -2,3 +2,6 @@
 // Use this, not new Date().toISOString().slice(0, 10), wherever "today" is shown to people or given to the AI:
 // the UTC date is still yesterday from midnight to 04:00 in Muscat.
 export const gulfToday = (now = Date.now()) => new Date(now + 4 * 3600_000).toISOString().slice(0, 10)
+
+// The Gulf calendar day of a stored timestamp (for example when an enquiry arrived or a brief was written).
+export const gulfDate = (at: unknown) => gulfToday(at instanceof Date ? at.getTime() : Date.parse(String(at)))
