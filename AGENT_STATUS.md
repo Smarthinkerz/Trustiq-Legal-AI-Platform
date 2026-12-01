@@ -13,7 +13,7 @@
 ### Fixed and merged (merge commits, PR CI green, combined tree also run locally: 88 files, 393 tests passing)
 - #110 Postgres DATE columns parse as midnight UTC on any host (src/db/index.ts), matching the embedded database. Identical output on today's UTC host. New test: test/pg-date-parser.test.ts.
 - #111 Daily digest sends only from 08:00 to midnight Muscat (04:00 to 20:00 UTC); a missed digest waits for the next morning. New test: test/digest-window.test.ts.
-- Main now c110e35.
+- Main now c110e35. CI on main passed.
 
 ### Verified live
 - NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (no connection). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
@@ -33,7 +33,7 @@
 - Should English legal translations (Arabic to English) also use American spelling? Left in GCC legal English register for now.
 
 ### Next steps for the next run
-1. Confirm CI on main (c110e35) passed; re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug.
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug.
 2. If Fathi merged #112, nothing else to do there; otherwise leave it open.
 3. With DATE values now UTC on every host, review remaining getDate/getMonth/toLocaleDateString uses on DATE columns that assume local midnight (search src for getDate( and setHours( on due_date, expires_on, due_on).
 4. Renewal reminder email date (runRenewalReminders uses UTC date of plan_expires_at): check whether it should show the Gulf date; it is subscription adjacent, so report rather than change.
