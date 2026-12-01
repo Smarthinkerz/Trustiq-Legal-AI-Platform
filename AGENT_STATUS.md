@@ -2,7 +2,45 @@
 
 ## Run 2026-12-01 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-01 17:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-01 17:50 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (c110e35): npm ci, typecheck, CSS build and full suite pass (88 files, 393 tests); npm audit 0. No lint script in the repo.
+- Remaining date handling on DATE columns (due_date, expires_on, due_on): every use either formats in UTC or goes through to_char in SQL, so with #110 all are correct on any host. No change needed.
+- Test coverage of role and firm isolation per API module (script over the mount table vs tests). Closing and expert referral modules had no anonymous, role or other firm tests. Reviewed both route files: every query is firm scoped and role checks are in place; no bug found.
+- Power of attorney and court roll scoping reviewed in code: correct.
+- Renewal reminder email (runRenewalReminders, src/services/jobs.ts) prints the UTC date of plan_expires_at; a plan ending between 20:00 and 24:00 UTC would show the day before the Gulf date. Subscription adjacent, so reported, not changed.
+
+### Fixed and merged (merge commit, PR CI green, CI on main green)
+- #113 Role and firm isolation tests for closing a matter and expert referrals (anonymous 401, staff read only, retention settings for owners and admins, other firm 404 with no leaked text, registers and CSV exports firm scoped, report document must belong to the same matter). New test: test/closing-experts-access.test.ts (7 tests). Tests only.
+- Main now cb58f9c.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (no connection). Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent, small code change with a test).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent, left alone: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling? Left in GCC legal English register for now.
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug.
+2. Continue isolation test coverage on modules with thin tests: hearing-prep, court roll (role checks on export and attendee change), workload, poa draft download.
+3. If Fathi approves, fix the renewal reminder date to the Gulf calendar day with a test.
+4. Apply the empty marker decision once Fathi answers.
+5. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
+
 
 ## Run 2026-12-01 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-01 11:21 Muscat
