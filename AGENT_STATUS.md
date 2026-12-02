@@ -2,7 +2,48 @@
 
 ## Run 2026-12-02 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-02 05:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-02 06:15 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (0989c67): npm ci, typecheck, CSS build pass; npm audit 0. No lint script in the repo.
+- Full suite: one run had 1 failed test out of 415. Three more full runs (one on the updated main, 92 files, 420 tests) all passed. The failing test name was not captured (output was cut off). A flaky test exists somewhere; not yet identified.
+- Imports (/api/import) and onboarding (/api/onboarding) role and firm checks in code: correct. Imports writes only to the importing firm and matches duplicates per firm. Onboarding CSV dates come from to_char, so no zone issue.
+- Cheques, leases, notices and resolutions routes in code: every query firm scoped, role checks in place. Notices GET /case/:id has no explicit role check but clients are blocked globally and staff reading is consistent with the register; left as is. No bug found.
+
+### Fixed and merged (merge commits, PR CI green)
+- #116 Role and firm isolation tests for spreadsheet imports and the matter onboarding register. New test: test/imports-onboarding-access.test.ts (5 tests).
+- #117 Role and firm isolation tests for returned cheques and leases (staff cannot delete; other firm 404 on recoveries, deletes, demand letters, renewals; empty registers). New test: test/cheques-leases-access.test.ts (6 tests).
+- #118 Role and firm isolation tests for legal notices and company resolutions (staff read only, no AI call; other firm 404 with no AI spend). New test: test/notices-resolutions-access.test.ts (6 tests).
+- All tests only. Main now f870988 (95 files, 437 tests).
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (proxy 502, host down). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent, small code change with a test).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent, left alone: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling? Left in GCC legal English register for now.
+- Optional: should the WhatsApp message log be limited to owners and admins?
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug.
+2. Find the flaky test: run the full suite in the foreground with output saved to a file (do not tail only) until a failure is captured, then fix the root cause.
+3. Isolation tests for the remaining single test modules: arbitration and kyc; funds is payments adjacent (tests only, leave for Fathi).
+4. Hearing preparation Word file prints the UTC date of the hearing; consider the court zone for consistency with the roll.
+5. If Fathi approves, fix the renewal reminder date to the Gulf calendar day with a test.
+6. Apply the empty marker decision once Fathi answers.
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-01 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-12-01 23:22 Muscat
