@@ -2,7 +2,47 @@
 
 ## Run 2026-12-02 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-02 17:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-02 17:55 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (313a9de): npm ci, typecheck, CSS build and full suite pass (95 files, 439 tests); npm audit 0. No lint script in the repo.
+- Next step 3 from the last run (dates printed with toISOString): found a real bug class. The calendar saves an all-day event at the browser's local midnight (midnight Gulf time is 20:00 UTC the day before) and the registers save them at midnight Muscat time, but several outputs read the date in UTC and showed the day before. DATE columns parse to midnight UTC and other uses were fine.
+- Slow suite: about 8.5 minutes locally on 2 cores (pool forks). Nothing obvious to share yet; CI finishes within its 15 minute limit.
+
+### Fixed and merged (merge commits, PR CI green)
+- #121 All-day events now show the day the lawyer picked in: the calendar feed (.ics), Google Calendar sync, the daily digest email (whose window also used UTC days, so the event missed its own day's email), the client hearing update and WhatsApp hearing reminder for an all-day next hearing, the AI prompts for client updates and case briefs, and the hearing outcome activity note. New helper allDayDate in src/lib/dates.ts; digest window uses Muscat day boundaries. New test: test/all-day-dates.test.ts (4 tests; 3 fail on old main). Code only.
+- #122 pretest script runs the CSS build, so npm test passes on a fresh clone (legacy-assets no longer 404s). Dev tooling only.
+- Main now 7389b95. Local full run on the fix branch: 96 files, 443 tests, all passing. CI on main for 7389b95 was still running when this report was written; the next run should confirm it is green.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (proxy 502, host down). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent, small code change with a test).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent, left alone: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling? Left in GCC legal English register for now.
+- Optional: should the WhatsApp message log be limited to owners and admins?
+
+### Next steps for the next run
+1. Confirm CI on main for 7389b95 is green; if red, find the cause and fix or revert #121.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug.
+3. Remaining all-day date reads in the browser views (calendar, roll, portal, dashboard, deadlines): they format in the browser's zone, so they are right for Gulf users; confirm the client portal shows all-day hearings on the picked day for a client outside the Gulf (likely same issue in reverse) and fix with a test if wrong.
+4. Look at the slow suite: time each file (reporter verbose to a file), find the slowest, and see if setup can be shared.
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. If Fathi approves, fix the renewal reminder date to the Gulf calendar day with a test.
+7. Apply the empty marker decision once Fathi answers.
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-02 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-02 11:21 Muscat
