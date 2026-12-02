@@ -3,6 +3,7 @@ import type { Config } from '../config'
 import type { Db, Queryable } from '../db'
 import type { Logger } from '../lib/logger'
 import { open, seal } from '../lib/secret-box'
+import { allDayDate } from '../lib/dates'
 
 // ---------------------------------------------------------------------------
 // One-way sync of the firm calendar into each lawyer's Google Calendar.
@@ -127,7 +128,7 @@ export async function desiredItems(db: Queryable, userId: string, orgId: string,
       e.notes,
       `${appUrl}/app#/calendar`
     ].filter(Boolean).join('\n\n')
-    const date = start.toISOString().slice(0, 10)
+    const date = allDayDate(start)
     items.set(`event:${e.id}`, {
       summary: `${KIND_ICON[e.kind] ?? ''}${e.title}${e.reference ? ` (${e.reference})` : ''}`,
       description,

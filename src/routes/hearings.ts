@@ -4,6 +4,7 @@ import { audit, auth, requireRole, type AppEnv } from '../context'
 import { badRequest, conflict, notFound } from '../lib/errors'
 import { jsonBody, optText, queryParams, uuidParam } from '../lib/http'
 import { clientUpdateText, OUTCOMES } from '../services/hearings'
+import { gulfDate } from '../lib/dates'
 import { caseActivity } from './cases'
 import { sendClientMessage } from './clients'
 
@@ -88,7 +89,7 @@ hearingsRoutes.post('/', jsonBody(z.object({
       await q.query(`UPDATE cases SET updated_at = now() WHERE id = $1`, [event.case_id])
     }
     await caseActivity(q, org.id, event.case_id, user.id, 'hearing',
-      `Hearing ${new Date(event.starts_at).toISOString().slice(0, 10)}: ${b.outcome}${b.next_hearing ? `; next hearing ${b.next_hearing.starts_at.slice(0, 10)}` : ''}`)
+      `Hearing ${gulfDate(event.starts_at)}: ${b.outcome}${b.next_hearing ? `; next hearing ${gulfDate(b.next_hearing.starts_at)}` : ''}`)
     return r.id as string
   })
   if (message) {
