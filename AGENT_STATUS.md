@@ -15,7 +15,7 @@
 - #116 Role and firm isolation tests for spreadsheet imports and the matter onboarding register. New test: test/imports-onboarding-access.test.ts (5 tests).
 - #117 Role and firm isolation tests for returned cheques and leases (staff cannot delete; other firm 404 on recoveries, deletes, demand letters, renewals; empty registers). New test: test/cheques-leases-access.test.ts (6 tests).
 - #118 Role and firm isolation tests for legal notices and company resolutions (staff read only, no AI call; other firm 404 with no AI spend). New test: test/notices-resolutions-access.test.ts (6 tests).
-- All tests only. Main now f870988 (95 files, 437 tests).
+- All tests only. Main now f870988 (94 files, 432 tests).
 
 ### Verified live
 - NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (proxy 502, host down). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
