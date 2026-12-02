@@ -83,7 +83,7 @@ hearingPrepRoutes.get('/:id/docx', queryParams(z.object({ lang: z.enum(['en', 'a
   const { id, facts, prep } = await load(c)
   const lang = c.req.valid('query').lang ?? prep?.language ?? (user.locale === 'ar' ? 'ar' : 'en')
   const checklist = prep?.checklist?.length ? prep.checklist : baseChecklist(facts, lang)
-  const date = new Date(facts.event.starts_at).toISOString().slice(0, 10)
+  const date = facts.event.day
   const content = prepText({ lang, reference: facts.case.reference, title: facts.case.title, date, court: facts.case.court, note: prep?.content ?? null, checklist,
     last: facts.last ? { date: facts.last.date, outcome: facts.last.outcome, next_steps: facts.last.next_steps } : null })
   const [lh] = await c.get('deps').db.query('SELECT * FROM branding WHERE org_id = $1', [org.id])
