@@ -1,5 +1,6 @@
 import { AMERICAN_SPELLING } from '../lib/style'
 import type { Queryable } from '../db'
+import { zoneFor } from './hearings'
 import { truncate } from './legal-prompts'
 
 // ---------------------------------------------------------------------------
@@ -8,7 +9,11 @@ import { truncate } from './legal-prompts'
 // moving on the matter; then an AI preparation note and a checklist.
 // ---------------------------------------------------------------------------
 
-const day = (d: unknown) => (d ? new Date(d as string).toISOString().slice(0, 10) : '')
+// Dates and times as the court sees them: an all-day hearing saved at midnight Gulf time is still that day.
+export const courtDay = (d: unknown, zone: string) =>
+  d ? new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(d as string)) : ''
+export const courtTime = (d: unknown, zone: string) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: zone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).format(new Date(d as string))
 export type CheckItem = { text: string; done: boolean }
 
 export async function gatherPrep(db: Queryable, orgId: string, eventId: string) {
@@ -44,8 +49,10 @@ export async function gatherPrep(db: Queryable, orgId: string, eventId: string) 
         WHERE case_id = $1 AND status IN ('open', 'accepted') ORDER BY made_on DESC LIMIT 4`, [e.case_id])
   ])
   const prev = last[0] ?? null
+  const zone = zoneFor(e.jurisdiction)
+  const day = (d: unknown) => courtDay(d, zone)
   const lines = [
-    `Hearing: ${day(e.starts_at)}${e.all_day ? '' : ` ${new Date(e.starts_at).toISOString().slice(11, 16)} UTC`} – ${e.title}${e.location ? ` @ ${e.location}` : ''}`,
+    `Hearing: ${day(e.starts_at)}${e.all_day ? '' : ` ${courtTime(e.starts_at, zone)} court time`} – ${e.title}${e.location ? ` @ ${e.location}` : ''}`,
     `Matter: ${e.reference} – ${e.case_title}${e.case_title_ar ? ` / ${e.case_title_ar}` : ''}`,
     `Court: ${e.court ?? 'not recorded'}; client: ${e.client_name ?? 'not recorded'}; other party: ${e.opposing_party ?? 'not recorded'}`,
     e.attendee_name && `Attending: ${e.attendee_name}`,
@@ -61,7 +68,7 @@ export async function gatherPrep(db: Queryable, orgId: string, eventId: string) 
   if (offers.length) sections.push('Settlement (internal):\n' + offers.map((o: any) => `- ${o.direction === 'ours' ? 'our' : 'their'} offer ${o.amount} ${o.currency} on ${o.made_on} (${o.status})`).join('\n'))
   for (const d of documents) sections.push(`<document title="${String(d.title).replace(/"/g, "'")}" type="${d.doc_type}" updated="${day(d.updated_at)}">\n${truncate(d.content ?? '', 2500)}\n</document>`)
   return {
-    event: { id: e.id, title: e.title, starts_at: e.starts_at, all_day: e.all_day, location: e.location, attendee_name: e.attendee_name, completed: !!e.completed_at },
+    event: { id: e.id, title: e.title, starts_at: e.starts_at, day: day(e.starts_at), all_day: e.all_day, location: e.location, attendee_name: e.attendee_name, completed: !!e.completed_at },
     case: { id: e.case_id, reference: e.reference, title: e.case_title, court: e.court, opposing_party: e.opposing_party, client_name: e.client_name, lawyer_name: e.lawyer_name, status: e.case_status },
     last: prev ? { date: day(prev.starts_at), outcome: prev.outcome, summary: prev.summary, next_steps: prev.next_steps } : null,
     tasks, documents: documents.map((d: any) => ({ id: d.id, title: d.title, updated_at: d.updated_at })), originals, experts, notices, offers,

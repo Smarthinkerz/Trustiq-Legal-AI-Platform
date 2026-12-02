@@ -61,6 +61,25 @@ describe('hearing preparation', () => {
     expect((await other.c.get(`/api/hearing-prep/${id}`)).status).toBe(404)
   })
 
+  it('dates the hearing as the court sees it, not in UTC', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { case: k } } = await c.post('/api/cases', { title: 'Lease dispute', jurisdiction: 'oman' })
+    // An all-day hearing saved at midnight Muscat is 20:00 UTC the day before.
+    const allDay = await c.post('/api/events', { title: 'Hearing', kind: 'hearing', case_id: k.id, all_day: true, starts_at: '2027-03-09T20:00:00.000Z' })
+    const doc = await c.get(`/api/hearing-prep/${allDay.data.event.id}/docx`)
+    expect(doc.status).toBe(200)
+    expect(doc.res.headers.get('content-disposition')).toContain('2027-03-10')
+    expect(doc.res.headers.get('content-disposition')).not.toContain('2027-03-09')
+
+    // A timed hearing at 09:30 Muscat is given to the AI in court time.
+    const timed = await c.post('/api/events', { title: 'Hearing', kind: 'hearing', case_id: k.id, starts_at: '2027-03-15T05:30:00.000Z' })
+    ctx.ai.nextReply = JSON.stringify({ summary: 'x', objectives: [], arguments: [], requests: [], bring: [], risks: [], open_questions: [], checklist: [] })
+    expect((await c.post(`/api/hearing-prep/${timed.data.event.id}/ai`, { language: 'en' })).status).toBe(201)
+    const prompt = ctx.ai.calls.at(-1)!.map((m: any) => m.content).join('\n')
+    expect(prompt).toContain('Hearing: 2027-03-15 09:30 court time')
+    expect(prompt).not.toContain('UTC')
+  })
+
   it('writes the preparation sheet in Arabic with the checklist ticks', () => {
     const text = prepText({
       lang: 'ar', reference: '2026-0001', title: 'شيكات مرتجعة', date: '2026-10-20', court: 'المحكمة الابتدائية بمسقط',
