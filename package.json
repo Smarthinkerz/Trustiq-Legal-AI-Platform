@@ -13,6 +13,7 @@
     "dev:css": "tailwindcss -i src/styles/app.css -o public/static/app.css --watch",
     "start": "NODE_ENV=production tsx src/index.tsx",
     "typecheck": "tsc -p .",
+    "pretest": "npm run build",
     "test": "vitest run",
     "check": "npm run typecheck && npm test"
   },
