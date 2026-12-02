@@ -2,7 +2,49 @@
 
 ## Run 2026-12-02 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-02 11:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-02 11:56 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (f870988): npm ci, typecheck, CSS build and full suite pass (94 files, 432 tests); npm audit 0. No lint script in the repo.
+- Arbitration and client due diligence (KYC) routes in code: every query firm scoped; role checks in place (staff read arbitration, only owners and admins decide KYC, staff kept off the KYC register). No bug found.
+- Hearing preparation dates: found a real bug (below).
+- Flaky test hunt: one extra full run on a fresh worktree failed test/legacy-assets.test.ts ("still serves the current app bundle") with 404 for /static/app.css. Cause: public/static/app.css is build output (gitignored) and that worktree had not run npm run build. So npm test on a fresh clone fails unless npm run build runs first; CI builds first, so CI is fine. This is the likely source of the earlier unexplained single failure. No product bug.
+- Note: the full suite now takes about 9 to 10 minutes locally.
+
+### Fixed and merged (merge commits, PR CI green, CI on main green)
+- #119 Role and firm isolation tests for arbitration (anonymous 401 on every route; staff read only with no AI call; other firm 404 everywhere, empty register and CSV, cannot read the first firm's document through its own arbitration) and KYC (staff and lawyers fill in, only partners decide, staff cannot open the register, other firm 404, CSV leaks nothing). New test: test/arbitration-kyc-access.test.ts (6 tests). Tests only.
+- #120 Bug fix: hearing preparation Word file name and sheet, and the AI prompt, used the UTC date. All-day hearings saved at midnight Gulf time (every arbitration timetable hearing, and any all-day hearing entered from a Gulf browser) printed one day early; timed hearings went to the AI in UTC. Now uses the zone of the matter's jurisdiction (zoneFor, as dictation does). Test added to test/hearing-prep.test.ts; it fails on old main and passes with the fix.
+- Main now 313a9de. Local full run on main: 95 files, 439 tests, all passing.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (no connection). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent, small code change with a test).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent, left alone: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling? Left in GCC legal English register for now.
+- Optional: should the WhatsApp message log be limited to owners and admins?
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug.
+2. Make npm test self sufficient on a fresh clone (for example a pretest script that runs the CSS build), so legacy-assets does not fail without a prior build.
+3. Other places that print event dates with toISOString (client updates email, Google Calendar export, workload, portal): check all-day events saved at midnight Gulf time print the right day; fix with tests where wrong.
+4. Look at the slow suite (about 9 to 10 minutes): find the slowest files and see if setup can be shared.
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. If Fathi approves, fix the renewal reminder date to the Gulf calendar day with a test.
+7. Apply the empty marker decision once Fathi answers.
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-02 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-02 05:22 Muscat
