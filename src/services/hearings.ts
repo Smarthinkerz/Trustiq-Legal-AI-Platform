@@ -25,7 +25,7 @@ export const zoneFor = (jurisdiction: string | null | undefined) => ZONES[jurisd
 
 export const when = (d: Date, lang: 'en' | 'ar', zone: string, allDay: boolean) =>
   new Intl.DateTimeFormat(lang === 'ar' ? 'ar-u-nu-latn' : 'en-GB', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: allDay ? 'UTC' : zone,
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: allDay ? 'Asia/Muscat' : zone,
     ...(allDay ? {} : { hour: '2-digit', minute: '2-digit' })
   }).format(d)
 

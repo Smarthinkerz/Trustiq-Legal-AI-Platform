@@ -3,6 +3,7 @@ import type { Config } from '../config'
 import type { Logger } from '../lib/logger'
 import type { Mailer } from '../lib/mailer'
 import { expiringForDigest, KIND_LABELS } from './credentials'
+import { allDayDate } from '../lib/dates'
 
 // ---------------------------------------------------------------------------
 // iCalendar feed (RFC 5545) so users can subscribe from Outlook, Google or Apple Calendar.
@@ -45,7 +46,8 @@ export async function buildIcs(db: Db, token: string, appUrl: string): Promise<s
     const summary = `${e.kind === 'hearing' ? '⚖ ' : e.kind === 'deadline' || e.kind === 'filing' ? '⏰ ' : ''}${e.title}${e.reference ? ` (${e.reference})` : ''}`
     lines.push('BEGIN:VEVENT', `UID:event-${e.id}@trustiqlegal`, `DTSTAMP:${now}`, `LAST-MODIFIED:${icsDateTime(new Date(e.updated_at))}`)
     if (e.all_day) {
-      lines.push(`DTSTART;VALUE=DATE:${icsDate(start)}`, `DTEND;VALUE=DATE:${icsDate(new Date(start.getTime() + 86400_000))}`)
+      const day = allDayDate(start)
+      lines.push(`DTSTART;VALUE=DATE:${day.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${icsDate(new Date(Date.parse(`${day}T00:00:00Z`) + 86400_000))}`)
     } else {
       lines.push(`DTSTART:${icsDateTime(start)}`, `DTEND:${icsDateTime(e.ends_at ? new Date(e.ends_at) : new Date(start.getTime() + 3600_000))}`)
     }
@@ -90,7 +92,8 @@ export async function runDailyDigest(db: Db, mailer: Mailer, config: Config, log
     const [events, tasks, credentials] = await Promise.all([
       db.query(
         `SELECT e.title, e.kind, e.starts_at, e.all_day, e.location, k.reference FROM events e LEFT JOIN cases k ON k.id = e.case_id
-          WHERE e.org_id = $1 AND e.completed_at IS NULL AND e.starts_at >= $2::date AND e.starts_at < $2::date + 2
+          WHERE e.org_id = $1 AND e.completed_at IS NULL
+            AND e.starts_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Muscat') AND e.starts_at < (($2::date + 2)::timestamp AT TIME ZONE 'Asia/Muscat')
             AND (k.assigned_to = $3 OR e.attendee_id = $3 OR e.created_by = $3 OR e.case_id IS NULL)
           ORDER BY e.starts_at LIMIT 30`, [user.org_id, today, user.id]),
       db.query(
@@ -102,7 +105,7 @@ export async function runDailyDigest(db: Db, mailer: Mailer, config: Config, log
     if (!events.length && !tasks.length && !credentials.length) continue
     const ar = user.locale === 'ar'
     const fmt = (d: Date, allDay: boolean) => new Intl.DateTimeFormat(ar ? 'ar-OM-u-nu-latn' : 'en-GB',
-      allDay ? { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' } : { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Muscat' }).format(d)
+      allDay ? { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Muscat' } : { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Muscat' }).format(d)
     const lines: string[] = [ar ? `مرحباً ${user.name}،` : `Hello ${user.name},`, '']
     if (events.length) {
       lines.push(ar ? 'المواعيد القادمة (خلال يومين):' : 'Coming up in the next two days:')

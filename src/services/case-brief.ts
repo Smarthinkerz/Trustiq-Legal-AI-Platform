@@ -1,5 +1,6 @@
 import { AMERICAN_SPELLING } from '../lib/style'
 import type { Queryable } from '../db'
+import { gulfDate } from '../lib/dates'
 import { jurisdictionName } from './reference'
 import { matterFinancials } from './matter-finance'
 import { truncate } from './legal-prompts'
@@ -10,7 +11,7 @@ import { truncate } from './legal-prompts'
 // requests and fees). The model only summarizes; it must not add facts.
 // ---------------------------------------------------------------------------
 
-const day = (d: unknown) => (d ? new Date(d as string).toISOString().slice(0, 10) : '')
+const day = (d: unknown) => (d ? gulfDate(d) : '')
 const DOC_EXCERPT = 3000
 const MAX_DOCS = 6
 

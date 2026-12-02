@@ -1,5 +1,6 @@
 import { AMERICAN_SPELLING } from '../lib/style'
 import type { Queryable } from '../db'
+import { gulfDate } from '../lib/dates'
 import { jurisdictionName } from './reference'
 import { truncate } from './legal-prompts'
 
@@ -11,7 +12,7 @@ import { truncate } from './legal-prompts'
 // from the client. Internal notes, risk views and fees stay out.
 // ---------------------------------------------------------------------------
 
-const day = (d: unknown) => (d ? new Date(d as string).toISOString().slice(0, 10) : '')
+const day = (d: unknown) => (d ? gulfDate(d) : '')
 // A matter is due an update when the client has not had one for this long.
 export const UPDATE_EVERY_DAYS = 30
 
