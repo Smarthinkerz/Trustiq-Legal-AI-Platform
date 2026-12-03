@@ -2,7 +2,49 @@
 
 ## Run 2026-12-03 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-03 11:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-03 11:58 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (f3fc132): npm ci, typecheck, CSS build and full suite pass (97 files, 448 tests, 328 s); npm audit 0. No lint script in the repo.
+- Next step 2 from the last run (deadlines and the calendar grid): confirmed several bugs in the calendar view. The month grid filed all-day events on the viewer's local day (a lawyer in London saw them a day early); the event form filled in that earlier day, so saving an all-day event unchanged outside the Gulf moved it back a day for everyone; all-day events were saved at the browser's own midnight (east of the Gulf that stored the day before); the upcoming list compared against UTC midnight; the overdue list and workload deadlines printed the local day; an all-day deadline counted as overdue on its own due day.
+- Dashboard (server): the upcoming list started at UTC midnight, so today's all-day events (saved at 20:00 UTC the day before) were missing all day; the overdue deadlines count flagged an all-day deadline on its own due day.
+- Found but not fixed: tasks overdue (src/routes/tasks.ts, practice-insights), invoice overdue and default issue and due dates (src/routes/billing.ts) use CURRENT_DATE, which is the UTC day; between 00:00 and 04:00 Gulf time they lag a day (an invoice issued at 01:00 Muscat gets the previous day's date).
+
+### Fixed and merged (merge commits, PR CI green)
+- #125 Calendar all-day events: new browser helpers allDayStart, eventDay and eventOverdue in public/static/app/i18n.js, used by the calendar view, the hearing outcome form (next hearing) and the workload view; workload deadlines now return all_day; calendar fetch starts a day earlier so first-day all-day events load for viewers west of the Gulf. New test: test/calendar-all-day.test.ts (6 tests across 7 zones; all 6 fail on old main). Code only.
+- #126 Dashboard day starts at Gulf midnight for the upcoming list and for all-day overdue deadlines. New test: test/dashboard-gulf-day.test.ts (fails on old main: 4 overdue instead of 2). Code only.
+- Main now 538e6a6. Local full runs on each branch: all passing (98 files; 454 and 449 tests). CI on main green after #125.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (no connection). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Invoice dates: approve using the Gulf day (not UTC) for invoice issue date, default due date and overdue flags (billing, small code change with a test). Between midnight and 04:00 Muscat an issued invoice currently gets the previous day's date.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent, small code change with a test).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent, left alone: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling? Left in GCC legal English register for now.
+- Optional: should the WhatsApp message log be limited to owners and admins?
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar and the dashboard with an all-day event.
+2. Tasks overdue on the Gulf day: src/routes/tasks.ts, src/services/practice-insights.ts and google-calendar task window use CURRENT_DATE (UTC); switch to GULF_TODAY with a test (not billing).
+3. Other browser views that place events on days (case view, hearing preparation, roll, client portal calendar if any): check timed versus all-day grouping with eventDay.
+4. Remaining test time: about 19% is import time; see whether the slowest files can be trimmed without losing coverage.
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. If Fathi approves, invoice Gulf dates and the renewal reminder date, each with a test.
+7. Apply the empty marker decision once Fathi answers.
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-03 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-03 05:22 Muscat
