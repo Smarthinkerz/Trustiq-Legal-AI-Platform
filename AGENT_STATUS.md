@@ -2,7 +2,7 @@
 
 ## Run 2026-12-03 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-12-03 23:22 Muscat
-- Finished: 2026-12-03 23:56 Muscat
+- Finished: 2026-12-03 23:47 Muscat
 - State: FINISHED
 
 ### Audited
@@ -12,7 +12,7 @@
 
 ### Fixed and merged (merge commit, PR CI green)
 - #129 Reports: matters by month end with the current Gulf month (series ends at the month of gulfToday()). New case in test/matter-gulf-day.test.ts (fake clock at 01:30 Muscat on 1 January 2027; fails on old main with last month 2026-12). Code only.
-- Main now e435a27. Local full run on the branch: 100 files, 458 tests, all passing.
+- Main now e435a27 (CI on main: success). Local full run on the branch: 100 files, 458 tests, all passing.
 
 ### Verified live
 - NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (no connection). Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
