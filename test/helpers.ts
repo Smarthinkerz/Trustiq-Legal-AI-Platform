@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { FileStore } from '../src/services/storage'
 import { createApp } from '../src/app'
 import { loadConfig } from '../src/config'
@@ -143,13 +144,23 @@ export function fakeWhatsApp() {
   return wa
 }
 
+// The migrated embedded database built once by test/global-setup.ts (read once per test file).
+// Outside Vitest (evals/run.ts under tsx) each database is migrated from scratch as before.
+let snapshot: Blob | undefined
+async function migratedSnapshot() {
+  if (!process.env.VITEST) return undefined
+  const file = (await import('vitest')).inject('pgliteSnapshot')
+  if (!file) return undefined
+  return (snapshot ??= new Blob([readFileSync(file)]))
+}
+
 export async function setup(env: Record<string, string> = {}, opts: { googleFetch?: typeof fetch; hubFetch?: typeof fetch; embeddings?: EmbeddingService; reranker?: RerankService; ai?: AiService; files?: FileStore | null } = {}) {
   const config = loadConfig({
     NODE_ENV: 'test', APP_URL: 'http://localhost:8080', PLATFORM_ADMIN_EMAILS: 'ops@trustiq.test',
     ...(process.env.TEST_DATABASE_URL ? { DATABASE_URL: process.env.TEST_DATABASE_URL } : {}),
     ...env
   })
-  const db: Db = await createDb(config)
+  const db: Db = await createDb(config, { pgliteSnapshot: config.databaseUrl || config.pgliteDataDir ? undefined : await migratedSnapshot() })
   const mails: Mail[] = []
   const mailer: Mailer = { configured: true, async send(m) { mails.push(m) } }
   const fake = fakeAi()
