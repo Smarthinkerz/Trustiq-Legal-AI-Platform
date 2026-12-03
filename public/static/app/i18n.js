@@ -94,6 +94,22 @@ export function fmtDateTime(v, { hijri: withHijri = true } = {}) {
 // allDayDate does, each lands on the day picked. Read in the viewer's own zone, a client in London saw the day before.
 export const allDayOf = (v) => (isDay(v) ? v : new Date(Date.parse(v) + 4 * 3600_000).toISOString().slice(0, 10))
 
+// The moment an all-day event is saved at: midnight Gulf time on the picked day, as the registers save it. Saved at
+// the browser's own midnight instead, a lawyer east of the Gulf (Asia, Australia) stored the day before.
+export const allDayStart = (day) => new Date(`${day}T00:00:00+04:00`).toISOString()
+
+const pad2 = (n) => String(n).padStart(2, '0')
+const localDay = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+
+// The calendar day an event falls on: the Gulf day for an all-day event, the viewer's local day for a timed one.
+export const eventDay = (startsAt, allDay) => (allDay ? allDayOf(startsAt) : localDay(new Date(startsAt)))
+
+// A deadline or filing not yet done is overdue once its time has passed; an all-day one only once its Gulf day is over.
+export function eventOverdue(e, now = new Date()) {
+  if (e.completed_at || !['deadline', 'filing'].includes(e.kind)) return false
+  return e.all_day ? allDayOf(e.starts_at) < allDayOf(now.toISOString()) : new Date(e.starts_at) < now
+}
+
 // When an event happens: the day alone for an all-day event, otherwise the date and time in the viewer's zone.
 export function fmtEventDate(v, allDay, opts) {
   if (!v) return ''

@@ -1,6 +1,6 @@
 import { api } from '../api.js'
 import { bind, html, render } from '../dom.js'
-import { fmtDate, fmtEventDate, fmtDateTime, t } from '../i18n.js'
+import { eventDay, fmtDate, fmtEventDate, fmtDateTime, t } from '../i18n.js'
 import { can } from '../store.js'
 import { pageHeader, showError, spinner, toast } from '../ui.js'
 
@@ -51,7 +51,7 @@ export async function workloadView(root, { isCurrent }) {
         html`<a class="text-brand-600 hover:underline" href="#/hearing-prep/${h.id}"><bdi dir="ltr">${h.reference || ''}</bdi></a> <span dir="auto">${h.case_title || h.title}</span>`,
         html`${fmtEventDate(h.starts_at, h.all_day)}${h.place ? html` · <span dir="auto">${h.place}</span>` : ''}`, 'hearing', h.id)) : html`<li class="text-xs text-slate-500 py-2">${t('wl.none')}</li>`}</ul></div>
       <div><h3 class="font-semibold text-sm mb-1">${t('wl.deadlines_tasks')}</h3><ul class="divide-y divide-slate-200">
-        ${it.deadlines.map((x) => row(html`<span dir="auto">${x.title}</span>`, html`${fmtDate(x.starts_at)}${x.reference ? html` · <bdi dir="ltr">${x.reference}</bdi>` : ''}`, 'deadline', x.id, x.overdue ? 'text-red-700' : ''))}
+        ${it.deadlines.map((x) => row(html`<span dir="auto">${x.title}</span>`, html`${fmtDate(eventDay(x.starts_at, x.all_day))}${x.reference ? html` · <bdi dir="ltr">${x.reference}</bdi>` : ''}`, 'deadline', x.id, x.overdue ? 'text-red-700' : ''))}
         ${it.tasks.map((x) => row(html`<i class="fas fa-list-check text-slate-400"></i> <span dir="auto">${x.title}</span>`, html`${x.due_date ? fmtDate(x.due_date) : t('wl.no_due')}${x.reference ? html` · <bdi dir="ltr">${x.reference}</bdi>` : ''}`, 'task', x.id, x.overdue ? 'text-red-700' : ''))}
         ${!it.deadlines.length && !it.tasks.length ? html`<li class="text-xs text-slate-500 py-2">${t('wl.none')}</li>` : ''}</ul></div>
       <div><h3 class="font-semibold text-sm mb-1">${t('wl.matters')}</h3><ul class="divide-y divide-slate-200">${it.matters.length ? it.matters.map((k) => html`<li class="flex flex-wrap items-center gap-2 py-1.5 text-sm">

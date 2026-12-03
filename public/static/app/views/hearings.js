@@ -1,6 +1,6 @@
 import { api } from '../api.js'
 import { formData, html } from '../dom.js'
-import { fmtDate, fmtDateTime, t } from '../i18n.js'
+import { allDayStart, fmtDate, fmtDateTime, t } from '../i18n.js'
 import { can, readOnly } from '../store.js'
 import { busy, inputField, modal, selectField, showError, submitButton, textareaField, toast } from '../ui.js'
 
@@ -62,7 +62,7 @@ export function openOutcomeForm(event, { hasClient = true, onSaved } = {}) {
         let next = null
         if (f.next_date) {
           const allDay = !f.next_time
-          next = { starts_at: new Date(`${f.next_date}T${f.next_time || '00:00'}`).toISOString(), all_day: allDay, location: f.next_location }
+          next = { starts_at: allDay ? allDayStart(f.next_date) : new Date(`${f.next_date}T${f.next_time}`).toISOString(), all_day: allDay, location: f.next_location }
         }
         const tasks = (f.tasks || '').split('\n').map((s) => s.trim()).filter(Boolean).map((title) => ({ title }))
         try {

@@ -1,6 +1,6 @@
 import { api } from '../api.js'
 import { bind, formData, html, qs, raw, render } from '../dom.js'
-import { fmtDate, fmtEventDate, fmtDateTime, fmtMonth, fmtTime, fmtHijri, fmtHijriMonths, hijriDay, showHijri, t, weekdayNames } from '../i18n.js'
+import { allDayOf, allDayStart, eventDay, eventOverdue, fmtDate, fmtEventDate, fmtDateTime, fmtMonth, fmtTime, fmtHijri, fmtHijriMonths, hijriDay, showHijri, t, weekdayNames } from '../i18n.js'
 import { canRecord, openOutcomeForm } from './hearings.js'
 import { readOnly } from '../store.js'
 import {
@@ -13,7 +13,6 @@ const KINDS = ['hearing', 'deadline', 'filing', 'meeting', 'reminder']
 const pad = (n) => String(n).padStart(2, '0')
 const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const localTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
-const isOverdue = (e) => !e.completed_at && ['deadline', 'filing'].includes(e.kind) && new Date(e.starts_at) < new Date()
 
 export function openEventForm({ event, date, caseId, caseLabel, defaults, onSaved } = {}) {
   const e = event || { ...defaults }
@@ -27,7 +26,7 @@ export function openEventForm({ event, date, caseId, caseLabel, defaults, onSave
         ${inputField({ name: 'title', label: t('events.title'), value: e.title, required: true, cls: 'sm:col-span-2' })}
         ${selectField({ name: 'kind', label: t('events.kind'), options: KINDS.map((k) => ({ value: k, label: t(`event.${k}`) })), value: e.kind || 'meeting' })}
         <label class="flex items-center gap-2 text-sm self-end pb-2"><input type="checkbox" name="all_day" ${e.all_day ? raw('checked') : ''} data-change="allday" />${t('events.all_day')}</label>
-        ${inputField({ name: 'date', label: t('events.date'), type: 'date', value: localDate(start), required: true })}
+        ${inputField({ name: 'date', label: t('events.date'), type: 'date', value: e.starts_at && e.all_day ? allDayOf(e.starts_at) : localDate(start), required: true })}
         <div class="grid grid-cols-2 gap-2" data-times ${e.all_day ? raw('hidden') : ''}>
           ${inputField({ name: 'start_time', label: t('events.start'), type: 'time', value: localTime(start) })}
           ${inputField({ name: 'end_time', label: t('events.end'), type: 'time', value: end ? localTime(end) : '' })}
@@ -65,7 +64,7 @@ export function openEventForm({ event, date, caseId, caseLabel, defaults, onSave
         const f = formData(form)
         if (!f.date) return toast(t('events.date_required'), 'error')
         const allDay = !!f.all_day
-        const startsAt = new Date(`${f.date}T${allDay ? '00:00' : f.start_time || '09:00'}`)
+        const startsAt = new Date(allDay ? allDayStart(f.date) : `${f.date}T${f.start_time || '09:00'}`)
         const endsAt = !allDay && f.end_time ? new Date(`${f.date}T${f.end_time}`) : null
         if (endsAt && endsAt < startsAt) return toast(t('events.end_before_start'), 'error')
         const body = {
@@ -94,19 +93,20 @@ export async function calendarView(root, { query, isCurrent, rerender }) {
   gridEnd.setDate(gridStart.getDate() + 42)
 
   const [{ items }, { items: overdue }] = await Promise.all([
-    api.get('/api/events' + qs({ from: gridStart.toISOString(), to: gridEnd.toISOString() })),
+    // A day early, so an all-day event on the first day (saved at Gulf midnight) is fetched for a viewer west of the Gulf.
+    api.get('/api/events' + qs({ from: new Date(gridStart.getTime() - 86400000).toISOString(), to: gridEnd.toISOString() })),
     api.get('/api/events' + qs({ to: new Date().toISOString(), from: new Date(Date.now() - 365 * 86400000).toISOString() }))
   ])
   if (!isCurrent()) return
-  const overdueItems = overdue.filter(isOverdue)
+  const overdueItems = overdue.filter((e) => eventOverdue(e))
   const byDay = {}
-  for (const e of items) (byDay[localDate(new Date(e.starts_at))] ||= []).push(e)
+  for (const e of items) (byDay[eventDay(e.starts_at, e.all_day)] ||= []).push(e)
   const today = localDate(now)
   const prev = new Date(y, mo - 2, 1)
   const next = new Date(y, mo, 1)
   const ym = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
   const ro = readOnly()
-  const upcoming = items.filter((e) => new Date(e.starts_at) >= new Date(today) && !e.completed_at).slice(0, 12)
+  const upcoming = items.filter((e) => eventDay(e.starts_at, e.all_day) >= today && !e.completed_at).slice(0, 12)
 
   const days = Array.from({ length: 42 }, (_, i) => { const d = new Date(gridStart); d.setDate(gridStart.getDate() + i); return d })
 
@@ -114,7 +114,7 @@ export async function calendarView(root, { query, isCurrent, rerender }) {
     ${pageHeader(t('nav.calendar'), t('events.subtitle'), html`<a class="btn btn-outline" href="#/roll"><i class="fas fa-landmark"></i>${t('roll.title')}</a>${ro ? '' : html`<button class="btn btn-primary" data-action="new"><i class="fas fa-plus"></i>${t('events.new')}</button>`}`)}
     ${overdueItems.length ? html`<div class="rounded-lg bg-red-50 border border-red-200 p-4 mb-6">
       <h2 class="font-semibold text-red-800 mb-2"><i class="fas fa-triangle-exclamation"></i> ${t('events.overdue_title', { n: overdueItems.length })}</h2>
-      <ul class="space-y-1 text-sm">${overdueItems.map((e) => html`<li><button class="text-red-800 hover:underline text-start" data-action="edit" data-id="${e.id}" data-src="overdue">${fmtDate(e.starts_at)} – ${e.title}${e.case_reference ? ` (${e.case_reference})` : ''}</button></li>`)}</ul>
+      <ul class="space-y-1 text-sm">${overdueItems.map((e) => html`<li><button class="text-red-800 hover:underline text-start" data-action="edit" data-id="${e.id}" data-src="overdue">${fmtDate(eventDay(e.starts_at, e.all_day))} – ${e.title}${e.case_reference ? ` (${e.case_reference})` : ''}</button></li>`)}</ul>
     </div>` : ''}
     <div class="grid xl:grid-cols-4 gap-6">
       <section class="card xl:col-span-3 overflow-hidden">
