@@ -54,12 +54,13 @@ reportsRoutes.get('/', queryParams(z.object({ from: isoDate.optional(), to: isoD
               COALESCE(sum(total - amount_paid) FILTER (WHERE CURRENT_DATE - due_date BETWEEN 61 AND 90), 0)::float8 AS d90,
               COALESCE(sum(total - amount_paid) FILTER (WHERE CURRENT_DATE - due_date > 90), 0)::float8 AS d90plus
          FROM invoices WHERE org_id = $1 AND status = 'issued' GROUP BY currency`, [org.id]),
+    // The last twelve months end with the current Gulf month: matters are opened and closed on the Gulf day.
     db.query(
       `SELECT to_char(m, 'YYYY-MM') AS month,
               (SELECT count(*)::int FROM cases WHERE org_id = $1 AND date_trunc('month', opened_on) = m) AS opened,
               (SELECT count(*)::int FROM cases WHERE org_id = $1 AND date_trunc('month', closed_on) = m) AS closed
-         FROM generate_series(date_trunc('month', CURRENT_DATE) - interval '11 months', date_trunc('month', CURRENT_DATE), interval '1 month') m
-        ORDER BY m`, [org.id]),
+         FROM generate_series(date_trunc('month', $2::date) - interval '11 months', date_trunc('month', $2::date), interval '1 month') m
+        ORDER BY m`, [org.id, gulfToday()]),
     db.query(`SELECT COALESCE(practice_area, 'other') AS key, count(*)::int AS n FROM cases WHERE org_id = $1 AND status <> 'closed' GROUP BY 1 ORDER BY n DESC`, [org.id]),
     db.query(`SELECT status AS key, count(*)::int AS n FROM cases WHERE org_id = $1 GROUP BY 1`, [org.id]),
     db.query(`SELECT feature, count(*)::int AS n FROM ai_usage WHERE org_id = $1 AND created_at::date BETWEEN $2 AND $3 GROUP BY feature ORDER BY n DESC`, p)
