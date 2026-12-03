@@ -79,7 +79,7 @@ export async function memberItems(db: Queryable, orgId: string, userId: string) 
           AND e.starts_at >= ($3::date::timestamp AT TIME ZONE '${TZ}') AND e.starts_at < (($3::date + ${HORIZON_DAYS})::timestamp AT TIME ZONE '${TZ}')
         ORDER BY e.starts_at`, [orgId, userId, today]),
     db.query(
-      `SELECT e.id, e.title, e.kind, e.starts_at, k.id AS case_id, k.reference, (e.starts_at < ($3::date::timestamp AT TIME ZONE '${TZ}')) AS overdue
+      `SELECT e.id, e.title, e.kind, e.starts_at, e.all_day, k.id AS case_id, k.reference, (e.starts_at < ($3::date::timestamp AT TIME ZONE '${TZ}')) AS overdue
          FROM events e LEFT JOIN cases k ON k.id = e.case_id
         WHERE e.org_id = $1 AND e.kind IN ('deadline', 'filing') AND e.completed_at IS NULL AND ${OWNER} = $2
           AND e.starts_at < (($3::date + ${HORIZON_DAYS})::timestamp AT TIME ZONE '${TZ}') ORDER BY e.starts_at LIMIT 100`, [orgId, userId, today]),
