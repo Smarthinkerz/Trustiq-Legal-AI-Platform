@@ -1,6 +1,6 @@
 import { api } from '../api.js'
 import { bind, formData, html, qs, render } from '../dom.js'
-import { fmtDate, fmtEventDate, fmtDateTime, fmtMoney, fmtRelative, t } from '../i18n.js'
+import { eventOverdue, fmtDate, fmtEventDate, fmtDateTime, fmtMoney, fmtRelative, t } from '../i18n.js'
 import { aiEnabled, can, canDelete, readOnly, refLabel, refOptions, store } from '../store.js'
 import {
   busy, clearFieldErrors, confirmDialog, debounce, emptyState, eventBadge, formActions, inputField, modal, pageHeader,
@@ -339,7 +339,7 @@ export async function caseDetailView(root, { params, isCurrent, rerender }) {
           ${data.events.length ? html`<ul class="divide-y divide-slate-100">${data.events.map((e) => html`
             <li class="px-5 py-3 ${e.completed_at ? 'opacity-50' : ''}">
               <button class="w-full text-start" data-action="edit-event" data-id="${e.id}">
-                <div class="flex items-center gap-2 mb-1">${eventBadge(e.kind)}${!e.completed_at && new Date(e.starts_at) < new Date() && ['deadline', 'filing'].includes(e.kind) ? html`<span class="badge bg-red-100 text-red-700">${t('events.overdue')}</span>` : ''}</div>
+                <div class="flex items-center gap-2 mb-1">${eventBadge(e.kind)}${eventOverdue(e) ? html`<span class="badge bg-red-100 text-red-700">${t('events.overdue')}</span>` : ''}</div>
                 <div class="text-sm font-medium ${e.completed_at ? 'line-through' : ''}">${e.title}</div>
                 <div class="text-xs text-slate-500">${fmtEventDate(e.starts_at, e.all_day)}${e.location ? ' · ' + e.location : ''}</div>
               </button>

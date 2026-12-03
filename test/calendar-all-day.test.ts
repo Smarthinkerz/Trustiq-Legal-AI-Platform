@@ -61,6 +61,10 @@ describe('all-day events in the calendar', () => {
     expect(cal).toMatch(/e\.all_day \? allDayOf\(e\.starts_at\) : localDate\(start\)/)
     expect(readFileSync(join(APP_DIR, 'views/hearings.js'), 'utf8')).toMatch(/allDay \? allDayStart\(f\.next_date\)/)
     expect(readFileSync(join(APP_DIR, 'views/workload.js'), 'utf8')).toMatch(/fmtDate\(eventDay\(x\.starts_at, x\.all_day\)\)/)
+    // The matter page flagged an all-day deadline as overdue from the first minute of its own due day.
+    const cases = readFileSync(join(APP_DIR, 'views/cases.js'), 'utf8')
+    expect(cases).not.toMatch(/new Date\(e\.starts_at\) < new Date\(\)/)
+    expect(cases).toMatch(/\$\{eventOverdue\(e\) \?/)
   })
 })
 
