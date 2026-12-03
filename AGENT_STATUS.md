@@ -2,7 +2,46 @@
 
 ## Run 2026-12-03 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-03 05:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-03 05:50 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (7389b95): npm ci, typecheck, CSS build and full suite pass (96 files, 443 tests, 520 s locally); npm audit 0. No lint script in the repo.
+- Next step 2 from the last run (browser views and all-day dates): confirmed the bug. Six views (calendar, case, dashboard, hearing preparation, workload, client portal) showed an all-day event's day in the viewer's own zone, so a client following a case from London or New York saw every all-day hearing one day early. The portal case list also showed an all-day next hearing with a clock time and dropped it at Gulf midnight on the hearing day.
+- Next step 3 (slow suite): test bodies take about 212 s of about 1,040 worker seconds; most of the rest was about 100 fresh embedded databases each running every migration (about 3 s each). Loading a migrated snapshot takes about 0.4 s.
+
+### Fixed and merged (merge commits, PR CI green, CI on main green)
+- #123 All-day events show the picked day to every viewer: new fmtEventDate and allDayOf in public/static/app/i18n.js (same Gulf day rule as the server's allDayDate) used by all six views; portal returns next_hearing_all_day and keeps an all-day hearing as next hearing for its whole day. New test: test/all-day-dates-browser.test.ts (5 tests, checked under Muscat, Riyadh, London, New York and UTC; 4 fail on old main). Code only.
+- #124 Test databases start from one migrated snapshot built in test/global-setup.ts (createDb takes an optional pgliteSnapshot; production unchanged). Local full run 520 s to 321 s. Real PostgreSQL CI run and evals/run.ts unchanged. Test tooling only.
+- Main now f3fc132. Local full run with both changes: 97 files, 448 tests, all passing.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (proxy 502, host down). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent, small code change with a test).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent, left alone: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling? Left in GCC legal English register for now.
+- Optional: should the WhatsApp message log be limited to owners and admins?
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers and a firm site /f/:slug, including a portal page with an all-day hearing.
+2. Deadlines shown with plain fmtDate(starts_at) (calendar overdue list, workload deadlines): check whether they are all-day; if so switch to fmtEventDate with a test. Also check the calendar grid places all-day events on the Gulf day for a viewer outside the Gulf.
+3. Remaining test time: about 19% is import time; see whether the slowest files (evals.test.ts at about 32 s, auth, org workspace access) can be trimmed without losing coverage.
+4. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+5. If Fathi approves, fix the renewal reminder date to the Gulf calendar day with a test.
+6. Apply the empty marker decision once Fathi answers.
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-02 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-02 17:21 Muscat
