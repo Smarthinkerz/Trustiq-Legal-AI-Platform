@@ -48,4 +48,18 @@ describe('matter dates and the Gulf day', () => {
     expect(closed.status).toBe(200)
     expect(day(closed.data.case.closed_on)).toBe(GULF_DAY)
   })
+
+  it('counts a matter opened and closed on the first Gulf day of the month in that month', async () => {
+    const { c } = await registered(ctx.app)
+    const created = await c.post('/api/cases', { title: 'First of the month', jurisdiction: 'oman' })
+    expect(created.status).toBe(201)
+    expect((await c.patch(`/api/cases/${created.data.case.id}`, { status: 'closed' })).status).toBe(200)
+
+    const report = await c.get('/api/reports')
+    expect(report.status).toBe(200)
+    const months = report.data.cases_by_month as { month: string; opened: number; closed: number }[]
+    expect(months).toHaveLength(12)
+    expect(months.at(-1)).toEqual({ month: '2027-01', opened: 1, closed: 1 })
+    expect(months[0].month).toBe('2026-02')
+  })
 })
