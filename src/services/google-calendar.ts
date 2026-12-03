@@ -3,7 +3,7 @@ import type { Config } from '../config'
 import type { Db, Queryable } from '../db'
 import type { Logger } from '../lib/logger'
 import { open, seal } from '../lib/secret-box'
-import { allDayDate } from '../lib/dates'
+import { allDayDate, gulfToday } from '../lib/dates'
 
 // ---------------------------------------------------------------------------
 // One-way sync of the firm calendar into each lawyer's Google Calendar.
@@ -118,7 +118,7 @@ export async function desiredItems(db: Queryable, userId: string, orgId: string,
     db.query(
       `SELECT t.id, t.title, to_char(t.due_date, 'YYYY-MM-DD') AS due, k.reference FROM tasks t LEFT JOIN cases k ON k.id = t.case_id
         WHERE t.org_id = $1 AND t.assigned_to = $2 AND t.status <> 'done' AND t.due_date IS NOT NULL
-          AND t.due_date >= CURRENT_DATE - $3::int`, [orgId, userId, WINDOW_PAST_DAYS])
+          AND t.due_date >= $4::date - $3::int`, [orgId, userId, WINDOW_PAST_DAYS, gulfToday()])
   ])
   const items = new Map<string, Record<string, unknown>>()
   for (const e of events) {

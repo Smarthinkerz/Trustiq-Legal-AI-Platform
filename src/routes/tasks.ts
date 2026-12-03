@@ -4,6 +4,7 @@ import { audit, auth, type AppEnv } from '../context'
 import { badRequest, notFound } from '../lib/errors'
 import { buildUpdate, jsonBody, likePattern, optText, optUuid, pageSchema, paged, queryParams, uuidParam } from '../lib/http'
 import { CHECKLISTS } from '../services/reference'
+import { gulfToday } from '../lib/dates'
 
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const
 const STATUSES = ['open', 'in_progress', 'done'] as const
@@ -41,13 +42,13 @@ tasksRoutes.get('/', queryParams(z.object({
   const [{ n }] = await db.query(`SELECT count(*)::int AS n FROM tasks t WHERE ${where}`, params)
   const items = await db.query(
     `SELECT t.*, k.reference AS case_reference, k.title AS case_title, u.name AS assignee_name,
-            (t.status <> 'done' AND t.due_date < CURRENT_DATE) AS overdue
+            (t.status <> 'done' AND t.due_date < $${params.length + 3}::date) AS overdue
        FROM tasks t LEFT JOIN cases k ON k.id = t.case_id LEFT JOIN users u ON u.id = t.assigned_to
       WHERE ${where}
       ORDER BY (t.status = 'done'), t.due_date NULLS LAST,
                CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, t.created_at
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-    [...params, f.pageSize, (f.page - 1) * f.pageSize])
+    [...params, f.pageSize, (f.page - 1) * f.pageSize, gulfToday()])
   return c.json(paged(items, n, f.page, f.pageSize))
 })
 

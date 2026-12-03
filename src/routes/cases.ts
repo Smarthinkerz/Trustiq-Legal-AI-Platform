@@ -11,6 +11,7 @@ import { conflictOverride, gateConflicts } from '../lib/conflict-gate'
 import { clientConflicts, logConflictCheck, opposingConflicts, type Blocking } from '../services/conflicts'
 import { localToIso } from '../services/dictation'
 import { sendClientMessage } from './clients'
+import { gulfToday } from '../lib/dates'
 
 const STATUSES = ['active', 'pending', 'under_review', 'on_hold', 'closed'] as const
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const
@@ -136,13 +137,13 @@ casesRoutes.post('/', jsonBody(createSchema), async (c) => {
   const gate = gateConflicts(c, blocking, b.conflict_override)
   const kase = await db.tx(async (q) => {
     const seq = await q.one('UPDATE organizations SET case_seq = case_seq + 1 WHERE id = $1 RETURNING case_seq', [org.id])
-    const reference = `${new Date().getFullYear()}-${String(seq!.case_seq).padStart(4, '0')}`
+    const reference = `${gulfToday().slice(0, 4)}-${String(seq!.case_seq).padStart(4, '0')}`
     const row = await q.one(
       `INSERT INTO cases (org_id, reference, title, title_ar, client_id, practice_area, jurisdiction, court, opposing_party, status, priority,
                           description, estimated_value, currency, assigned_to, opened_on, created_by, fee_arrangement, fee_amount, budget_amount)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, COALESCE($16::date, CURRENT_DATE), $17, $18, $19, $20) RETURNING *`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::date, $17, $18, $19, $20) RETURNING *`,
       [org.id, reference, b.title, b.title_ar, b.client_id, b.practice_area, b.jurisdiction, b.court, b.opposing_party, b.status, b.priority,
-       b.description, b.estimated_value, b.currency ?? org.default_currency, b.assigned_to ?? user.id, b.opened_on ?? null, user.id,
+       b.description, b.estimated_value, b.currency ?? org.default_currency, b.assigned_to ?? user.id, b.opened_on ?? gulfToday(), user.id,
        b.fee_arrangement, b.fee_amount, b.budget_amount])
     await caseActivity(q, org.id, row!.id, user.id, 'created', 'Case opened')
     await logConflictCheck(q, { orgId: org.id, userId: user.id, subjectType: 'case', subjectId: row!.id, subjectName: b.title, matches: blocking, ...gate })
@@ -174,8 +175,9 @@ casesRoutes.patch('/:id', jsonBody(updateSchema), async (c) => {
   }
   const { sets, values } = buildUpdate(b, UPDATABLE, 3)
   if (b.status === 'closed' && current.status !== 'closed') {
-    sets.push('closed_on = CURRENT_DATE', 'closed_by = $' + (values.length + 3), `retain_until = COALESCE(retain_until, CURRENT_DATE + make_interval(years => (SELECT retention_years FROM organizations WHERE id = $2)))`)
-    values.push(user.id)
+    const today = '$' + (values.length + 4) + '::date'
+    sets.push(`closed_on = ${today}`, 'closed_by = $' + (values.length + 3), `retain_until = COALESCE(retain_until, ${today} + make_interval(years => (SELECT retention_years FROM organizations WHERE id = $2)))`)
+    values.push(user.id, gulfToday())
   }
   if (b.status && b.status !== 'closed') sets.push('closed_on = NULL', 'retain_until = NULL', 'closed_by = NULL', 'closing_outcome = NULL')
   // A new fee or budget starts the 80% / 100% alerts again.
