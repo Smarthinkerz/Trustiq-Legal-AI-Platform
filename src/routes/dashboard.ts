@@ -14,6 +14,10 @@ import { leasesNeedingNotice } from './leases'
 
 const dashboardRoutes = new Hono<AppEnv>()
 
+// The start of today in the Gulf. All-day events are saved at Gulf midnight (20:00 UTC the day before), so the UTC day
+// dropped today's all-day events from the upcoming list, and an all-day deadline counted as overdue on its own day.
+const GULF_MIDNIGHT = `(${GULF_TODAY}::timestamp AT TIME ZONE 'Asia/Muscat')`
+
 dashboardRoutes.get('/', async (c) => {
   const { user, org } = auth(c)
   const { db } = c.get('deps')
@@ -24,7 +28,8 @@ dashboardRoutes.get('/', async (c) => {
        (SELECT count(*)::int FROM cases WHERE org_id = $1 AND status <> 'closed' AND assigned_to = $2) AS my_cases,
        (SELECT count(*)::int FROM clients WHERE org_id = $1 AND archived_at IS NULL) AS clients,
        (SELECT count(*)::int FROM documents WHERE org_id = $1) AS documents,
-       (SELECT count(*)::int FROM events WHERE org_id = $1 AND kind IN ('deadline','filing') AND completed_at IS NULL AND starts_at < now()) AS overdue_deadlines,
+       (SELECT count(*)::int FROM events WHERE org_id = $1 AND kind IN ('deadline','filing') AND completed_at IS NULL
+         AND starts_at < CASE WHEN all_day THEN ${GULF_MIDNIGHT} ELSE now() END) AS overdue_deadlines,
        (SELECT count(*)::int FROM clients cl LEFT JOIN client_kyc ky ON ky.client_id = cl.id
          WHERE cl.org_id = $1 AND cl.archived_at IS NULL AND EXISTS (SELECT 1 FROM cases x WHERE x.client_id = cl.id AND x.status <> 'closed')
            AND (ky.client_id IS NULL OR ky.status <> 'approved' OR ky.next_review_on < (now() AT TIME ZONE 'Asia/Muscat')::date)) AS kyc_attention,
@@ -36,7 +41,7 @@ dashboardRoutes.get('/', async (c) => {
     db.query(
       `SELECT e.id, e.title, e.kind, e.starts_at, e.all_day, e.location, e.case_id, k.reference AS case_reference
          FROM events e LEFT JOIN cases k ON k.id = e.case_id
-        WHERE e.org_id = $1 AND e.completed_at IS NULL AND e.starts_at >= date_trunc('day', now()) AND e.starts_at < now() + interval '14 days'
+        WHERE e.org_id = $1 AND e.completed_at IS NULL AND e.starts_at >= ${GULF_MIDNIGHT} AND e.starts_at < now() + interval '14 days'
         ORDER BY e.starts_at LIMIT 10`, [org.id]),
     db.query(
       `SELECT k.id, k.reference, k.title, k.title_ar, k.status, k.priority, k.updated_at, cl.name AS client_name
