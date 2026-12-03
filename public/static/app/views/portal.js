@@ -1,7 +1,7 @@
 import { portalFundsCard } from './funds.js'
 import { api, download } from '../api.js'
 import { bind, html, render } from '../dom.js'
-import { fmtDate, fmtDateTime, fmtMoney, fmtRelative, getLang, t } from '../i18n.js'
+import { fmtDate, fmtEventDate, fmtDateTime, fmtMoney, fmtRelative, getLang, t } from '../i18n.js'
 import { refLabel, store } from '../store.js'
 import { busy, emptyState, eventBadge, modal, showError, statusBadge, submitButton, toast } from '../ui.js'
 import { invoiceBadge } from './billing.js'
@@ -107,7 +107,7 @@ export async function portalHomeView(root, { isCurrent, rerender }) {
           ${o.cases.length ? html`<ul class="divide-y divide-slate-100">${o.cases.map((k) => html`<li><a href="#/portal/cases/${k.id}" class="px-5 py-4 flex flex-wrap items-center gap-3 hover:bg-slate-50">
             <div class="flex-1 min-w-0"><div class="font-medium" dir="auto">${caseTitle(k)}</div>
               <div class="text-xs text-slate-500">${k.reference} · ${refLabel('jurisdictions', k.jurisdiction)}${k.lawyer_name ? ` · ${k.lawyer_name}` : ''}</div>
-              ${k.next_hearing ? html`<div class="text-xs text-red-700 mt-1"><i class="fas fa-gavel"></i> ${t('portal.next_hearing')}: ${fmtDateTime(k.next_hearing)}</div>` : ''}
+              ${k.next_hearing ? html`<div class="text-xs text-red-700 mt-1"><i class="fas fa-gavel"></i> ${t('portal.next_hearing')}: ${fmtEventDate(k.next_hearing, k.next_hearing_all_day)}</div>` : ''}
               ${k.unread_updates ? html`<div class="text-xs text-brand-700 font-medium mt-1"><i class="fas fa-paper-plane"></i> ${t('portal.new_updates', { n: k.unread_updates })}</div>` : ''}</div>
             ${statusBadge(k.status)}</a></li>`)}</ul>` : emptyState('fa-folder-open', t('portal.no_matters'), '')}
         </section>
@@ -206,8 +206,8 @@ export async function portalCaseView(root, { params, isCurrent, rerender }) {
           </li>`)}</ol></section>` : ''}
         ${hearings.length ? html`<section class="card"><div class="px-5 py-4 border-b border-slate-100"><h2 class="font-semibold"><i class="fas fa-gavel text-slate-400 me-1"></i>${t('portal.hearing_updates')}</h2></div>
           <ol class="divide-y divide-slate-100">${hearings.map((h) => html`<li class="px-5 py-4 space-y-2">
-            <div class="flex flex-wrap items-center gap-2"><span class="text-sm font-semibold">${h.hearing_all_day ? fmtDate(h.hearing_at) : fmtDateTime(h.hearing_at)}</span>${outcomeBadge(h.outcome)}</div>
-            ${h.next_hearing_at ? html`<p class="text-sm text-brand-700"><i class="fas fa-arrow-right rtl:rotate-180"></i> ${t('hearing.next_hearing')}: ${h.next_hearing_all_day ? fmtDate(h.next_hearing_at) : fmtDateTime(h.next_hearing_at)}</p>` : ''}
+            <div class="flex flex-wrap items-center gap-2"><span class="text-sm font-semibold">${fmtEventDate(h.hearing_at, h.hearing_all_day)}</span>${outcomeBadge(h.outcome)}</div>
+            ${h.next_hearing_at ? html`<p class="text-sm text-brand-700"><i class="fas fa-arrow-right rtl:rotate-180"></i> ${t('hearing.next_hearing')}: ${fmtEventDate(h.next_hearing_at, h.next_hearing_all_day)}</p>` : ''}
             ${h.client_message ? html`<details class="text-sm"><summary class="cursor-pointer text-slate-600">${t('portal.hearing_message')}</summary>${bilingualParts(h.client_message).map((part) => html`<p class="whitespace-pre-wrap mt-2" dir="auto">${part}</p>`)}</details>` : ''}
           </li>`)}</ol></section>` : ''}
         <section class="card"><div class="px-5 py-4 border-b border-slate-100"><h2 class="font-semibold">${t('nav.documents')}</h2></div>${docList(documents)}</section>
@@ -216,7 +216,7 @@ export async function portalCaseView(root, { params, isCurrent, rerender }) {
         <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-semibold">${t('portal.hearings')}</h2></div>
         ${events.length ? html`<ul class="divide-y divide-slate-100">${events.map((e) => html`<li class="px-5 py-3">
           <div class="mb-1">${eventBadge(e.kind)}</div><div class="text-sm font-medium" dir="auto">${e.title}</div>
-          <div class="text-xs text-slate-500">${e.all_day ? fmtDate(e.starts_at) : fmtDateTime(e.starts_at)}${e.location ? ` · ${e.location}` : ''}</div></li>`)}</ul>`
+          <div class="text-xs text-slate-500">${fmtEventDate(e.starts_at, e.all_day)}${e.location ? ` · ${e.location}` : ''}</div></li>`)}</ul>`
           : html`<p class="px-5 py-6 text-sm text-slate-500">${t('portal.no_hearings')}</p>`}
       </section>
     </div>`)

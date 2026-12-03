@@ -1,7 +1,7 @@
 import { statusBadge as credStatusBadge } from './credentials.js'
 import { api } from '../api.js'
 import { bind, html, render } from '../dom.js'
-import { fmtDate, fmtDateTime, fmtNumber, fmtRelative, t } from '../i18n.js'
+import { fmtDate, fmtEventDate, fmtDateTime, fmtNumber, fmtRelative, t } from '../i18n.js'
 import { aiEnabled, can, readOnly, store } from '../store.js'
 import { eventBadge, statusBadge, priorityBadge, toast } from '../ui.js'
 import { openCaseForm } from './cases.js'
@@ -73,7 +73,7 @@ export async function dashboardView(root, { isCurrent, rerender }) {
         <p class="text-xs text-slate-500 mt-1">${t('hearing.awaiting_help')}</p></div>
       <ul class="divide-y divide-slate-100">${awaiting.items.slice(0, 5).map((e) => html`<li class="px-5 py-3 flex flex-wrap items-center gap-3">
         <div class="flex-1 min-w-0"><div class="text-sm font-medium truncate" dir="auto">${e.title}</div>
-          <div class="text-xs text-slate-500"><a class="hover:underline" href="#/cases/${e.case_id}">${e.case_reference}</a> · ${e.all_day ? fmtDate(e.starts_at) : fmtDateTime(e.starts_at)}</div></div>
+          <div class="text-xs text-slate-500"><a class="hover:underline" href="#/cases/${e.case_id}">${e.case_reference}</a> · ${fmtEventDate(e.starts_at, e.all_day)}</div></div>
         ${ro ? '' : html`<button class="btn btn-primary btn-sm" data-action="record-outcome" data-id="${e.id}"><i class="fas fa-pen"></i>${t('hearing.record')}</button>`}</li>`)}</ul>
     </section>` : ''}
 
@@ -148,7 +148,7 @@ export async function dashboardView(root, { isCurrent, rerender }) {
           </div>
           ${d.upcoming.length ? html`<ul class="divide-y divide-slate-100">
             ${d.upcoming.map((e) => html`<li class="px-5 py-3 flex items-center gap-3">
-              <div class="w-24 shrink-0 text-xs text-slate-500">${e.all_day ? fmtDate(e.starts_at) : fmtDateTime(e.starts_at)}</div>
+              <div class="w-24 shrink-0 text-xs text-slate-500">${fmtEventDate(e.starts_at, e.all_day)}</div>
               ${eventBadge(e.kind)}
               <div class="min-w-0 flex-1 truncate text-sm font-medium">${e.title}</div>
               ${e.case_id ? html`<a class="text-xs text-brand-600 hover:underline shrink-0" href="#/cases/${e.case_id}">${e.case_reference}</a>` : ''}

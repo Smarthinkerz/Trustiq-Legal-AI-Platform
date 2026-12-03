@@ -1,6 +1,6 @@
 import { api } from '../api.js'
 import { bind, formData, html, qs, raw, render } from '../dom.js'
-import { fmtDate, fmtDateTime, fmtMonth, fmtTime, fmtHijri, fmtHijriMonths, hijriDay, showHijri, t, weekdayNames } from '../i18n.js'
+import { fmtDate, fmtEventDate, fmtDateTime, fmtMonth, fmtTime, fmtHijri, fmtHijriMonths, hijriDay, showHijri, t, weekdayNames } from '../i18n.js'
 import { canRecord, openOutcomeForm } from './hearings.js'
 import { readOnly } from '../store.js'
 import {
@@ -148,7 +148,7 @@ export async function calendarView(root, { query, isCurrent, rerender }) {
         ${upcoming.length ? html`<ul class="divide-y divide-slate-100">${upcoming.map((e) => html`<li><button class="w-full text-start px-5 py-3 hover:bg-slate-50" data-action="edit" data-id="${e.id}">
           <div class="flex items-center gap-2 mb-1">${eventBadge(e.kind)}</div>
           <div class="text-sm font-medium">${e.title}</div>
-          <div class="text-xs text-slate-500">${e.all_day ? fmtDate(e.starts_at) : fmtDateTime(e.starts_at)}${e.case_reference ? ' · ' + e.case_reference : ''}</div>
+          <div class="text-xs text-slate-500">${fmtEventDate(e.starts_at, e.all_day)}${e.case_reference ? ' · ' + e.case_reference : ''}</div>
         </button></li>`)}</ul>` : html`<p class="px-5 py-6 text-sm text-slate-500">${t('dash.no_upcoming')}</p>`}
       </section>
     </div>`)

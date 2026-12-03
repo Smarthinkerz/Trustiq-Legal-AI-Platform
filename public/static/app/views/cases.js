@@ -1,6 +1,6 @@
 import { api } from '../api.js'
 import { bind, formData, html, qs, render } from '../dom.js'
-import { fmtDate, fmtDateTime, fmtMoney, fmtRelative, t } from '../i18n.js'
+import { fmtDate, fmtEventDate, fmtDateTime, fmtMoney, fmtRelative, t } from '../i18n.js'
 import { aiEnabled, can, canDelete, readOnly, refLabel, refOptions, store } from '../store.js'
 import {
   busy, clearFieldErrors, confirmDialog, debounce, emptyState, eventBadge, formActions, inputField, modal, pageHeader,
@@ -341,7 +341,7 @@ export async function caseDetailView(root, { params, isCurrent, rerender }) {
               <button class="w-full text-start" data-action="edit-event" data-id="${e.id}">
                 <div class="flex items-center gap-2 mb-1">${eventBadge(e.kind)}${!e.completed_at && new Date(e.starts_at) < new Date() && ['deadline', 'filing'].includes(e.kind) ? html`<span class="badge bg-red-100 text-red-700">${t('events.overdue')}</span>` : ''}</div>
                 <div class="text-sm font-medium ${e.completed_at ? 'line-through' : ''}">${e.title}</div>
-                <div class="text-xs text-slate-500">${e.all_day ? fmtDate(e.starts_at) : fmtDateTime(e.starts_at)}${e.location ? ' · ' + e.location : ''}</div>
+                <div class="text-xs text-slate-500">${fmtEventDate(e.starts_at, e.all_day)}${e.location ? ' · ' + e.location : ''}</div>
               </button>
               ${e.kind === 'hearing' && !e.completed_at ? html`<a class="text-xs text-brand-600 hover:underline mt-1 inline-block" href="#/hearing-prep/${e.id}"><i class="fas fa-clipboard-list"></i> ${t('prep.button')}</a>` : ''}</li>`)}</ul>`
             : html`<p class="px-5 py-6 text-sm text-slate-500">${t('cases.no_events')}</p>`}

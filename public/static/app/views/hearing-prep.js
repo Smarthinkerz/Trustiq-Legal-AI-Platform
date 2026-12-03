@@ -1,6 +1,6 @@
 import { api, download } from '../api.js'
 import { bind, html, render } from '../dom.js'
-import { fmtDate, fmtDateTime, fmtMoney, getLang, t } from '../i18n.js'
+import { fmtDate, fmtEventDate, fmtDateTime, fmtMoney, getLang, t } from '../i18n.js'
 import { aiEnabled, can, readOnly } from '../store.js'
 import { busy, emptyState, showError, spinner, toast } from '../ui.js'
 
@@ -28,7 +28,7 @@ export async function hearingPrepView(root, { params, isCurrent }) {
       <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div><h1 class="text-2xl font-bold">${t('prep.title')}</h1>
           <p class="text-slate-600 mt-1" dir="auto">${d.case.title}${d.case.opposing_party ? html` <span class="text-slate-400">${t('roll.versus')}</span> ${d.case.opposing_party}` : ''}</p>
-          <p class="text-sm text-slate-500 mt-1"><i class="fas fa-gavel"></i> ${d.event.all_day ? fmtDate(d.event.starts_at) : fmtDateTime(d.event.starts_at)}${d.case.court ? ` · ${d.case.court}` : ''}${d.event.attendee_name || d.case.lawyer_name ? ` · ${d.event.attendee_name || d.case.lawyer_name}` : ''}</p></div>
+          <p class="text-sm text-slate-500 mt-1"><i class="fas fa-gavel"></i> ${fmtEventDate(d.event.starts_at, d.event.all_day)}${d.case.court ? ` · ${d.case.court}` : ''}${d.event.attendee_name || d.case.lawyer_name ? ` · ${d.event.attendee_name || d.case.lawyer_name}` : ''}</p></div>
         <div class="flex flex-wrap gap-2">
           <button class="btn btn-outline" data-action="word"><i class="fas fa-file-word"></i>${t('prep.word')}</button>
           ${canAi ? html`<button class="btn btn-primary" data-action="ai" data-lang="${getLang()}"><i class="fas fa-wand-magic-sparkles"></i>${n ? t('prep.redo') : t('prep.ai')}</button>` : ''}
