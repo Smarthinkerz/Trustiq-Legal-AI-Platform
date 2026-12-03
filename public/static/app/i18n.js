@@ -89,6 +89,17 @@ export function fmtDateTime(v, { hijri: withHijri = true } = {}) {
   return hijri && withHijri ? `${g} · ${hijriFormat('short').format(new Date(dayOf(v) + 'T00:00:00Z'))}` : g
 }
 
+// The calendar day of an all-day event, the same for every viewer. The calendar saves one at the browser's local
+// midnight, registers at midnight Muscat time and dictation at midnight UTC; read in Gulf time (UTC+4), as the server's
+// allDayDate does, each lands on the day picked. Read in the viewer's own zone, a client in London saw the day before.
+export const allDayOf = (v) => (isDay(v) ? v : new Date(Date.parse(v) + 4 * 3600_000).toISOString().slice(0, 10))
+
+// When an event happens: the day alone for an all-day event, otherwise the date and time in the viewer's zone.
+export function fmtEventDate(v, allDay, opts) {
+  if (!v) return ''
+  return allDay ? fmtDate(allDayOf(v), opts) : fmtDateTime(v, opts)
+}
+
 export function fmtTime(v) {
   return new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(v))
 }

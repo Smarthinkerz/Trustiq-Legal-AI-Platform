@@ -49,10 +49,16 @@ portalRoutes.get('/overview', async (c) => {
     db.one('SELECT id, name, name_ar, email, phone FROM clients WHERE id = $1 AND org_id = $2', [clientId, org.id]),
     db.query(
       `SELECT k.id, k.reference, k.title, k.title_ar, k.status, k.jurisdiction, k.court, k.updated_at, u.name AS lawyer_name, u.email AS lawyer_email,
-              (SELECT min(e.starts_at) FROM events e WHERE e.case_id = k.id AND e.kind = 'hearing' AND e.starts_at >= now()) AS next_hearing,
+              nh.starts_at AS next_hearing, nh.all_day AS next_hearing_all_day,
               (SELECT count(*)::int FROM case_updates x WHERE x.case_id = k.id AND x.status = 'published' AND x.read_at IS NULL) AS unread_updates,
               (SELECT max(x.published_at) FROM case_updates x WHERE x.case_id = k.id AND x.status = 'published') AS last_update
          FROM cases k LEFT JOIN users u ON u.id = k.assigned_to
+         -- An all-day hearing is saved at the start of its day (as early as 20:00 UTC the evening before), so it stays
+         -- the next hearing for the whole of that day rather than dropping off at midnight.
+         LEFT JOIN LATERAL (
+           SELECT e.starts_at, e.all_day FROM events e
+            WHERE e.case_id = k.id AND e.kind = 'hearing' AND (e.starts_at >= now() OR (e.all_day AND e.starts_at > now() - interval '1 day'))
+            ORDER BY e.starts_at LIMIT 1) nh ON true
         WHERE k.org_id = $1 AND k.client_id = $2 ORDER BY (k.status = 'closed'), k.updated_at DESC`, [org.id, clientId]),
     db.query(
       `SELECT d.id, d.title, d.case_id, d.file_name, d.uploaded_by_client, d.updated_at FROM documents d

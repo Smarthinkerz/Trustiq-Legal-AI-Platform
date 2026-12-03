@@ -1,6 +1,6 @@
 import { api } from '../api.js'
 import { bind, html, render } from '../dom.js'
-import { fmtDate, fmtDateTime, t } from '../i18n.js'
+import { fmtDate, fmtEventDate, fmtDateTime, t } from '../i18n.js'
 import { can } from '../store.js'
 import { pageHeader, showError, spinner, toast } from '../ui.js'
 
@@ -49,7 +49,7 @@ export async function workloadView(root, { isCurrent }) {
     return html`<div class="p-3">${clash}<div class="grid lg:grid-cols-3 gap-4">
       <div><h3 class="font-semibold text-sm mb-1">${t('wl.hearings')}</h3><ul class="divide-y divide-slate-200">${it.hearings.length ? it.hearings.map((h) => row(
         html`<a class="text-brand-600 hover:underline" href="#/hearing-prep/${h.id}"><bdi dir="ltr">${h.reference || ''}</bdi></a> <span dir="auto">${h.case_title || h.title}</span>`,
-        html`${h.all_day ? fmtDate(h.starts_at) : fmtDateTime(h.starts_at)}${h.place ? html` · <span dir="auto">${h.place}</span>` : ''}`, 'hearing', h.id)) : html`<li class="text-xs text-slate-500 py-2">${t('wl.none')}</li>`}</ul></div>
+        html`${fmtEventDate(h.starts_at, h.all_day)}${h.place ? html` · <span dir="auto">${h.place}</span>` : ''}`, 'hearing', h.id)) : html`<li class="text-xs text-slate-500 py-2">${t('wl.none')}</li>`}</ul></div>
       <div><h3 class="font-semibold text-sm mb-1">${t('wl.deadlines_tasks')}</h3><ul class="divide-y divide-slate-200">
         ${it.deadlines.map((x) => row(html`<span dir="auto">${x.title}</span>`, html`${fmtDate(x.starts_at)}${x.reference ? html` · <bdi dir="ltr">${x.reference}</bdi>` : ''}`, 'deadline', x.id, x.overdue ? 'text-red-700' : ''))}
         ${it.tasks.map((x) => row(html`<i class="fas fa-list-check text-slate-400"></i> <span dir="auto">${x.title}</span>`, html`${x.due_date ? fmtDate(x.due_date) : t('wl.no_due')}${x.reference ? html` · <bdi dir="ltr">${x.reference}</bdi>` : ''}`, 'task', x.id, x.overdue ? 'text-red-700' : ''))}
