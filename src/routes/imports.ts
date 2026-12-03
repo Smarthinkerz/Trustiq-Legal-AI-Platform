@@ -6,6 +6,7 @@ import { SpreadsheetError, parseSpreadsheet } from '../services/spreadsheet'
 import { planOf } from '../lib/plans'
 import { usageThisMonth } from '../services/usage'
 import { caseActivity } from './cases'
+import { gulfToday } from '../lib/dates'
 
 const MAX_FILE = 10 * 1024 * 1024
 
@@ -125,14 +126,14 @@ importsRoutes.post('/', async (c) => {
       if (existingCases.has(key)) { skipped.push({ row: r.row, reason: 'Already exists' }); continue }
       existingCases.add(key)
       const seq = await q.one('UPDATE organizations SET case_seq = case_seq + 1 WHERE id = $1 RETURNING case_seq', [org.id])
-      const year = String(v.opened_on ?? new Date().toISOString()).slice(0, 4)
+      const year = String(v.opened_on ?? gulfToday()).slice(0, 4)
       const reference = `${year}-${String(seq!.case_seq).padStart(4, '0')}`
       const row = await q.one(
         `INSERT INTO cases (org_id, reference, title, title_ar, client_id, practice_area, jurisdiction, court, opposing_party, status, priority,
                             description, estimated_value, currency, assigned_to, opened_on, closed_on, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, COALESCE($16::date, CURRENT_DATE), CASE WHEN $10 = 'closed' THEN CURRENT_DATE END, $15) RETURNING id`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, COALESCE($16::date, $17::date), CASE WHEN $10 = 'closed' THEN $17::date END, $15) RETURNING id`,
         [org.id, reference, v.title, v.title_ar, clientId, v.practice_area, v.jurisdiction, v.court, v.opposing_party, v.status, v.priority,
-         v.description, v.estimated_value, v.currency, user.id, v.opened_on])
+         v.description, v.estimated_value, v.currency, user.id, v.opened_on, gulfToday()])
       await caseActivity(q, org.id, row!.id, user.id, 'created', 'Case imported from a spreadsheet')
       created++
     }

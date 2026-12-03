@@ -543,12 +543,12 @@ websiteRoutes.post('/leads/:id/convert', jsonBody(z.object({
     let caseRow: { id: string; reference: string } | null = null
     if (b.case) {
       const seq = await q.one('UPDATE organizations SET case_seq = case_seq + 1 WHERE id = $1 RETURNING case_seq', [org.id])
-      const reference = `${new Date().getFullYear()}-${String(seq!.case_seq).padStart(4, '0')}`
+      const reference = `${gulfToday().slice(0, 4)}-${String(seq!.case_seq).padStart(4, '0')}`
       caseRow = (await q.one<{ id: string; reference: string }>(
         `INSERT INTO cases (org_id, reference, title, client_id, practice_area, jurisdiction, opposing_party, status, priority, description, currency, assigned_to, opened_on, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $10, 'pending', $11, $7, $8, $9, CURRENT_DATE, $9) RETURNING id, reference`,
+         VALUES ($1, $2, $3, $4, $5, $6, $10, 'pending', $11, $7, $8, $9, $12::date, $9) RETURNING id, reference`,
         [org.id, reference, b.case.title, clientId, b.case.practice_area, b.case.jurisdiction, lead.message, org.default_currency, user.id,
-         b.case.opposing_party, lead.urgency === 'urgent' ? 'high' : 'medium'])) ?? null
+         b.case.opposing_party, lead.urgency === 'urgent' ? 'high' : 'medium', gulfToday()])) ?? null
       await caseActivity(q, org.id, caseRow!.id, user.id, 'created', 'Case opened from a website enquiry')
       if (gate.decision === 'override') await caseActivity(q, org.id, caseRow!.id, user.id, 'conflict', `Conflict check overridden: ${gate.reason}`)
     }

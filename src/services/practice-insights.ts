@@ -2,6 +2,7 @@ import { AMERICAN_SPELLING } from '../lib/style'
 import { unsupportedNumbers } from './ai-guard'
 import type { Queryable } from '../db'
 import { roundMoney } from './billing'
+import { gulfToday } from '../lib/dates'
 
 // ---------------------------------------------------------------------------
 // Partner analytics: the firm's key numbers for a period compared with the
@@ -95,12 +96,12 @@ export async function practiceInsights(db: Queryable, orgId: string, cur: string
               COALESCE(sum(t.minutes * t.rate / 60.0) FILTER (WHERE t.billable AND k.currency = $4), 0)::float8 AS recorded_value,
               COALESCE(sum(t.minutes * t.rate / 60.0) FILTER (WHERE t.billable AND k.currency = $4 AND i.status IN ('issued', 'paid')), 0)::float8 AS billed_value,
               (SELECT count(*)::int FROM cases c2 WHERE c2.assigned_to = u.id AND c2.status <> 'closed') AS open_matters,
-              (SELECT count(*)::int FROM tasks tk WHERE tk.assigned_to = u.id AND tk.status <> 'done' AND tk.due_date < CURRENT_DATE) AS overdue_tasks
+              (SELECT count(*)::int FROM tasks tk WHERE tk.assigned_to = u.id AND tk.status <> 'done' AND tk.due_date < $5::date) AS overdue_tasks
          FROM users u
          LEFT JOIN time_entries t ON t.user_id = u.id AND t.work_date BETWEEN $2 AND $3
          LEFT JOIN cases k ON k.id = t.case_id LEFT JOIN invoices i ON i.id = t.invoice_id
         WHERE u.org_id = $1 AND u.role <> 'client' AND u.deactivated_at IS NULL
-        GROUP BY u.id, u.name, u.role ORDER BY billable_minutes DESC, u.name`, p),
+        GROUP BY u.id, u.name, u.role ORDER BY billable_minutes DESC, u.name`, [...p, gulfToday()]),
     db.query(
       `SELECT cl.id, cl.name, cl.name_ar,
               COALESCE((SELECT sum(total) FROM invoices i WHERE i.client_id = cl.id AND i.currency = $4 AND i.status IN ('issued', 'paid') AND i.issue_date BETWEEN $2 AND $3), 0)::float8 AS invoiced,
