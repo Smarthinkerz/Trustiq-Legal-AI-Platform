@@ -2,7 +2,48 @@
 
 ## Run 2026-12-03 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-03 17:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-03 17:52 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (538e6a6): npm ci, typecheck, CSS build and full suite pass (99 files, 455 tests); npm audit 0 (production deps). No lint script in the repo. Secret scan of tracked files: only the AWS documentation example key in test/storage.test.ts (public sample, not a secret).
+- Next step 2 from the last run (tasks on the Gulf day): confirmed and widened. Between 00:00 and 04:00 Muscat the database CURRENT_DATE is still yesterday (UTC), so: tasks due yesterday were not overdue (task list, practice insights overdue_tasks, Google Calendar task window); matters opened (new matter form, website enquiry conversion, spreadsheet import) or closed by status change got yesterday's date and retention was counted from yesterday; on New Year's night a new matter got last year's reference.
+- Next step 3 (browser views placing events): only one real bug left. The matter page events list flagged an all-day deadline as overdue from Gulf midnight on its own due day. Roll and hearing outcome buttons allow recording on the hearing day, which is correct.
+- Still on UTC and left alone (billing, needs approval): invoice issue and due dates, invoice numbers' year, time entry and expense default dates, practice insights invoice overdue and 90 day windows.
+
+### Fixed and merged (merge commits, PR CI green)
+- #127 Matter and task dates follow the Gulf day: gulfToday() passed to tasks.ts, practice-insights.ts (overdue_tasks), google-calendar.ts (task window), cases.ts (opened_on, closed_on, retain_until, reference year), website.ts (enquiry to matter), imports.ts (opened_on, closed_on, reference year). New test: test/matter-gulf-day.test.ts (fake clock at 01:30 Muscat on 1 January 2027; both tests fail on old main). Code only.
+- #128 Matter page uses the shared eventOverdue rule for its overdue badge. Assertion added to test/calendar-all-day.test.ts (fails on old main). Code only.
+- Main now b702d6e. Local full runs: #127 branch 100 files, 457 tests; #128 branch 99 files, 455 tests; all passing. CI on main green for 8e3d43c (#127); CI on main green for b702d6e (#128).
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (no connection). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Billing dates on the Gulf day: approve one small code change with a test covering invoice issue date, default due date, overdue flags, invoice number year, time entry and expense default dates, and the practice insights invoice windows. Between midnight and 04:00 Muscat these currently use the previous day.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent, small code change with a test).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent, left alone: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling? Left in GCC legal English register for now.
+- Optional: should the WhatsApp message log be limited to owners and admins?
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard and a matter page with an all-day deadline.
+2. Look for any remaining non billing CURRENT_DATE or new Date().getFullYear() uses (reports month buckets in src/routes/reports.ts and practice insights trend use date_trunc on CURRENT_DATE; check whether month edges at Gulf midnight matter) and fix with a test.
+3. Remaining test time: about 19% is import time; see whether the slowest files can be trimmed without losing coverage.
+4. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+5. If Fathi approves, billing Gulf dates and the renewal reminder date, each with a test.
+6. Apply the empty marker decision once Fathi answers.
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-03 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-03 11:22 Muscat
