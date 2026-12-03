@@ -75,9 +75,23 @@ async function createPostgres(url: string, ssl: boolean): Promise<Db> {
   return db
 }
 
-async function createPglite(dataDir?: string): Promise<Db> {
+async function createPglite(dataDir?: string, snapshot?: Blob): Promise<Db> {
+  return (await openPglite(dataDir, snapshot)).db
+}
+
+// A migrated, empty embedded database. The test suite builds it once and every test database starts from it,
+// which is several times faster than migrating a fresh database for each test file.
+export async function pgliteSnapshot(): Promise<Blob> {
+  const { lite, db } = await openPglite()
+  await migrate(db)
+  const blob = await lite.dumpDataDir('none')
+  await lite.close()
+  return blob
+}
+
+async function openPglite(dataDir?: string, snapshot?: Blob) {
   const { PGlite } = await import('@electric-sql/pglite')
-  const lite = dataDir ? new PGlite(dataDir) : new PGlite()
+  const lite = dataDir ? new PGlite(dataDir) : new PGlite(snapshot ? { loadDataDir: snapshot } : {})
   await lite.waitReady
   // PGlite takes the host's time zone. The app computes dates in UTC (as managed Postgres does by
   // default), so pin the session to UTC; otherwise CURRENT_DATE runs a day ahead of the app every
@@ -109,13 +123,14 @@ async function createPglite(dataDir?: string): Promise<Db> {
     async ping() { try { await lite.query('SELECT 1'); return true } catch { return false } },
     async close() { await lite.close() }
   })
-  return db
+  return { lite, db }
 }
 
-export async function createDb(config: Pick<Config, 'databaseUrl' | 'databaseSsl' | 'pgliteDataDir'>): Promise<Db> {
+// `pgliteSnapshot` (tests only) starts an in-memory embedded database from a migrated snapshot.
+export async function createDb(config: Pick<Config, 'databaseUrl' | 'databaseSsl' | 'pgliteDataDir'>, opts: { pgliteSnapshot?: Blob } = {}): Promise<Db> {
   const db = config.databaseUrl
     ? await createPostgres(config.databaseUrl, config.databaseSsl)
-    : await createPglite(config.pgliteDataDir)
+    : await createPglite(config.pgliteDataDir, opts.pgliteSnapshot)
   await migrate(db)
   return db
 }
