@@ -135,7 +135,10 @@ signaturesRoutes.post('/:id/cancel', async (c) => {
   const id = uuidParam(c.req.param('id'), 'Signature request')
   const { db } = c.get('deps')
   const rows = await db.query(`UPDATE signature_requests SET status = 'cancelled' WHERE id = $1 AND org_id = $2 AND status = 'pending' RETURNING id`, [id, org.id])
-  if (!rows.length) throw conflict('Only requests waiting for signatures can be cancelled.')
+  if (!rows.length) {
+    if (!(await db.one('SELECT 1 FROM signature_requests WHERE id = $1 AND org_id = $2', [id, org.id]))) throw notFound('Signature request')
+    throw conflict('Only requests waiting for signatures can be cancelled.')
+  }
   await logSignatureEvent(db, id, null, 'cancelled', { detail: `by ${user.name}` })
   await audit(c, 'signature.cancelled', 'signature_request', id)
   return c.json({ ok: true })

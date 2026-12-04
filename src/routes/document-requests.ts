@@ -135,9 +135,13 @@ documentRequestsRoutes.post('/:id/cancel', async (c) => {
   requireRole(c, 'owner', 'admin', 'lawyer')
   const { org } = auth(c)
   const id = uuidParam(c.req.param('id'), 'Request')
-  const rows = await c.get('deps').db.query(
+  const { db } = c.get('deps')
+  const rows = await db.query(
     `UPDATE document_requests SET status = 'cancelled', updated_at = now() WHERE id = $1 AND org_id = $2 AND status = 'open' RETURNING id`, [id, org.id])
-  if (!rows.length) throw conflict('Only open requests can be cancelled.')
+  if (!rows.length) {
+    if (!(await db.one('SELECT 1 FROM document_requests WHERE id = $1 AND org_id = $2', [id, org.id]))) throw notFound('Request')
+    throw conflict('Only open requests can be cancelled.')
+  }
   await audit(c, 'document_request.cancelled', 'document_request', id)
   return c.json({ ok: true })
 })
