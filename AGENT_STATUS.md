@@ -2,7 +2,50 @@
 
 ## Run 2026-12-04 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-04 17:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-04 17:46 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (1ff9849): npm ci, typecheck, CSS build and full suite pass (104 files, 478 tests, 384 s). No lint script in the repo.
+- Next step 2 from the last run: read credentials (powers of attorney), originals (custody register), corporate profiles and website (site, posts, media, leads) for role checks and firm scoping. All queries scoped to the firm and role checked.
+- One real bug: a converted website enquiry could be set back to new through the API (the browser never offers it) and then converted again, creating a second client and matter. Two conversions sent at the same time could also both succeed.
+
+### Fixed and merged (merge commit, PR CI green)
+- #134 Keep a converted website enquiry converted: status changes on a converted enquiry answer 409 (notes still save); the convert step only marks an enquiry not yet converted, inside the same transaction. New checks in test/website.test.ts; fails on old main (200 instead of 409). Code only.
+- #135 New test/client-records-access.test.ts (3 tests, tests only): 401 on all 26 credentials, originals and corporate routes; staff cannot revoke or delete a power of attorney, delete an original (lawyers cannot either) or delete a corporate person or filing; another firm gets 404 or empty lists everywhere, cannot link the first firm's matter, document or credential, and the AI extract makes no AI call.
+- Main now 18439a5. Suite now 105 files, 481 tests (merged files verified locally; CI on main was running at report time).
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (no connection from here). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Billing dates on the Gulf day: approve one small code change with a test (invoice issue and due dates, overdue and aging, invoice number year, time entry and expense default dates, practice insights invoice windows).
+- Monthly AI and document quotas reset at UTC month start (04:00 Muscat on the 1st). Subscription adjacent: approve moving the reset to Gulf midnight if wanted.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling?
+- Optional: should the WhatsApp message log be limited to owners and admins? Same question for website enquiries: any staff member can mark an enquiry contacted or declined and edit its notes (no role check, by current design).
+- Optional policy: an API key keeps working (at the lower role) when the admin who created it is demoted. Revoke keys on demotion instead?
+
+### Next steps for the next run
+1. Confirm CI on main for 18439a5 is green. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard, the reports page and a matter page with an all-day deadline.
+2. Website access test still missing for the site, posts and media (staff cannot publish, change the site or upload; other firms get 404 on posts and media). Code read found them scoped; add a test that pins it.
+3. Look for other "do once" flows that an API status change could reopen (engagement letters, signatures, closing checklists, cheques) and pin each with a test.
+4. Remaining test time: about 20% is import time (isolate: false would save about 12 s, but check shared state first).
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. If Fathi approves, billing Gulf dates, quota reset and the renewal reminder date, each with a test.
+7. Apply the empty marker decision once Fathi answers.
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-04 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-04 11:23 Muscat
