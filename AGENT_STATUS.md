@@ -2,7 +2,47 @@
 
 ## Run 2026-12-04 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-04 05:22 Muscat
-- State: RUNNING
+- Finished: 2026-12-04 05:40 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (e435a27): npm ci, typecheck, CSS build and full suite pass (100 files, 458 tests, 349 s); npm audit 0 (production deps). No lint script in the repo.
+- Next step 3 from the last run (route areas without a dedicated access test): global API guard checked (session required except the public auth list; client portal users limited to /api/portal, /api/auth, /api/reference). Read compare, judgments, settlement, glossary, clauses, deadlines and engagements for role checks and firm scoping: every query is scoped to the firm and every change has a role check. No access bug found. Judgments, settlement, glossary, clauses, holidays and engagement letters had no dedicated role and isolation tests; added them.
+
+### Fixed and merged (merge commit, PR CI green, tests only)
+- #130 test/judgments-settlement-access.test.ts (6 tests): 401 on every route; staff read but cannot record, change or delete judgments, collections, authority or offers, nor see either register; other firms get 404, nothing written, no AI call, nothing in their registers.
+- #131 test/reference-engagement-access.test.ts (6 tests): 401 on every route; staff use glossary, clauses and holidays but cannot change them or run AI translation; staff see engagement letters but cannot prepare one (which rewrites fee terms) or draft the scope with AI; other firms get 404, nothing written, no AI call, another firm's holiday never moves a deadline.
+- Main now 131ba0b (CI on main: success). Suite now 102 files, 470 tests.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (proxy reports connect unreachable). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Billing dates on the Gulf day: approve one small code change with a test covering invoice issue date, default due date, overdue flags and aging (reports and client portal), invoice number year, time entry and expense default dates, and the practice insights invoice windows.
+- Monthly AI and document quotas reset at UTC month start (04:00 Muscat on the 1st). Subscription adjacent: approve moving the reset to Gulf midnight if wanted.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling?
+- Optional: should the WhatsApp message log be limited to owners and admins?
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard, the reports page and a matter page with an all-day deadline.
+2. Continue access tests for areas still without one: compare (redline and AI summary), signatures, document-requests, credentials, corporate, originals, library, website, tasks and events (staff limits and firm isolation, including the /api/v1 API key routes for clients, cases, documents, tasks, events and clauses).
+3. Remaining test time: about 19% is import time; see whether the slowest files can be trimmed without losing coverage.
+4. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+5. If Fathi approves, billing Gulf dates, quota reset and the renewal reminder date, each with a test.
+6. Apply the empty marker decision once Fathi answers.
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-03 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-12-03 23:22 Muscat
