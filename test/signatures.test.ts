@@ -109,6 +109,41 @@ describe('e-signature requests', () => {
     expect((await c.post(`/api/signatures/${sent.data.id}/remind`)).status).toBe(409)
   })
 
+  it('records one decision and sends one notice when a signer submits twice at once', async () => {
+    const { c, docId } = await firmWithDocument()
+    const events = (id: string, event: string) => ctx.db.one('SELECT count(*)::int AS n FROM signature_events WHERE request_id = $1 AND event = $2', [id, event])
+
+    // Two declines at once (a double click): one decline, one email to the firm.
+    const a = await c.post('/api/signatures', { document_id: docId, signers: [{ name: 'Client One', email: '' }] })
+    const ta = tokenOf(a.data.links[0].url)
+    let mails = ctx.mails.length
+    await Promise.all([1, 2].map(() => ctx.app.request(`/sign/${ta}`, { method: 'POST', ...form({ action: 'decline', reason: 'Fee too high' }) })))
+    expect(await events(a.data.id, 'declined')).toEqual({ n: 1 })
+    expect(ctx.mails.slice(mails).filter((m) => m.subject.startsWith('Signature declined'))).toHaveLength(1)
+
+    // A sign and a decline at once: whichever lands first stands, and a signer who signed is never marked declined.
+    const b = await c.post('/api/signatures', { document_id: docId, signers: [{ name: 'Client One', email: '' }, { name: 'Client Two', email: '' }] })
+    const tb = tokenOf(b.data.links[0].url)
+    mails = ctx.mails.length
+    await Promise.all([
+      ctx.app.request(`/sign/${tb}`, { method: 'POST', ...form({ signed_name: 'Client One', consent: 'on', signature: PNG }) }),
+      ctx.app.request(`/sign/${tb}`, { method: 'POST', ...form({ action: 'decline', reason: 'Changed my mind' }) }),
+      ctx.app.request(`/sign/${tb}`, { method: 'POST', ...form({ signed_name: 'Client One', consent: 'on', signature: PNG }) })
+    ])
+    const d = await c.get(`/api/signatures/${b.data.id}`)
+    const one = d.data.signers.find((x: any) => x.name === 'Client One')
+    const decisions = (await events(b.data.id, 'signed')).n + (await events(b.data.id, 'declined')).n
+    expect(decisions).toBe(1)
+    expect(ctx.mails.slice(mails).filter((m) => m.subject.includes('Client One') || m.subject.startsWith('Signature declined'))).toHaveLength(1)
+    if (one.status === 'signed') {
+      expect(d.data.request.status).toBe('pending')
+      expect(one.decline_reason ?? null).toBeNull()
+    } else {
+      expect(one.status).toBe('declined')
+      expect(d.data.request.status).toBe('declined')
+    }
+  })
+
   it('cancels, expires, rejects bad links and keeps firms apart', async () => {
     const { c, docId } = await firmWithDocument()
     const sent = await c.post('/api/signatures', { document_id: docId, signers: [{ name: 'Client One', email: '' }], expires_in_days: 7 })

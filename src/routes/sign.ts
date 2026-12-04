@@ -113,29 +113,34 @@ export function signRoutes(deps: Deps, assetVersion: string) {
 
     if (form.action === 'decline') {
       const reason = typeof form.reason === 'string' ? form.reason.trim().slice(0, 1000) || null : null
-      await db.tx(async (q) => {
-        await q.query(`UPDATE signature_signers SET status = 'declined', declined_at = now(), decline_reason = $2, ip = $3, user_agent = $4 WHERE id = $1`, [s.signer_id, reason, ip, userAgent?.slice(0, 300)])
+      // A signer who has signed (or declined) meanwhile is left as is: one record and one notice per decision.
+      const declined = await db.tx(async (q) => {
+        const rows = await q.query(`UPDATE signature_signers SET status = 'declined', declined_at = now(), decline_reason = $2, ip = $3, user_agent = $4
+          WHERE id = $1 AND status IN ('pending', 'viewed') RETURNING id`, [s.signer_id, reason, ip, userAgent?.slice(0, 300)])
+        if (!rows.length) return false
         await q.query(`UPDATE signature_requests SET status = 'declined' WHERE id = $1 AND status = 'pending'`, [s.request_id])
         await logSignatureEvent(q, s.request_id, s.signer_id, 'declined', { detail: reason, ip, userAgent })
+        return true
       })
-      await notifyFirm(s, `Signature declined: ${s.title.slice(0, 80)}`, `${s.name} declined to sign "${s.title}".${reason ? `\nReason: ${reason}` : ''}`)
+      if (declined) await notifyFirm(s, `Signature declined: ${s.title.slice(0, 80)}`, `${s.name} declined to sign "${s.title}".${reason ? `\nReason: ${reason}` : ''}`)
       return back()
     }
 
     const signedName = typeof form.signed_name === 'string' ? form.signed_name.trim().slice(0, 200) : ''
     if (signedName.length < 2 || form.consent !== 'on') return render(c, token, s, lang, { error: true })
     const image = parseSignatureImage(form.signature)
-    let completed = false
+    let completed = false, signed = false
     await db.tx(async (q) => {
       const rows = await q.query(
         `UPDATE signature_signers SET status = 'signed', signed_at = now(), signed_name = $2, signature_image = $3, ip = $4, user_agent = $5
           WHERE id = $1 AND status IN ('pending', 'viewed') RETURNING id`, [s.signer_id, signedName, image, ip, userAgent?.slice(0, 300)])
       if (!rows.length) return
+      signed = true
       await logSignatureEvent(q, s.request_id, s.signer_id, 'signed', { detail: `as "${signedName}"${image ? ' with drawn signature' : ''}; consent given`, ip, userAgent })
       completed = await completeIfAllSigned(q, s.request_id)
     })
     if (completed) await storeSignedDocument(db, s.org_id, s.request_id, log)
-    await notifyFirm(s, completed ? `Signed by everyone: ${s.title.slice(0, 80)}` : `Signed by ${s.name}: ${s.title.slice(0, 80)}`,
+    if (signed) await notifyFirm(s, completed ? `Signed by everyone: ${s.title.slice(0, 80)}` : `Signed by ${s.name}: ${s.title.slice(0, 80)}`,
       completed ? `"${s.title}" has been signed by all signers. The signed copy is saved in Documents.` : `${s.name} signed "${s.title}".`)
     return back()
   })
