@@ -111,7 +111,7 @@ describe('e-signature requests', () => {
 
   it('records one decision and sends one notice when a signer submits twice at once', async () => {
     const { c, docId } = await firmWithDocument()
-    const events = (id: string, event: string) => ctx.db.one('SELECT count(*)::int AS n FROM signature_events WHERE request_id = $1 AND event = $2', [id, event])
+    const events = async (id: string, event: string) => (await ctx.db.one<{ n: number }>('SELECT count(*)::int AS n FROM signature_events WHERE request_id = $1 AND event = $2', [id, event]))!
 
     // Two declines at once (a double click): one decline, one email to the firm.
     const a = await c.post('/api/signatures', { document_id: docId, signers: [{ name: 'Client One', email: '' }] })
