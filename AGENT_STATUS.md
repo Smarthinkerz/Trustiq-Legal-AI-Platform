@@ -13,7 +13,7 @@
 ### Fixed and merged (merge commit, PR CI green)
 - #134 Keep a converted website enquiry converted: status changes on a converted enquiry answer 409 (notes still save); the convert step only marks an enquiry not yet converted, inside the same transaction. New checks in test/website.test.ts; fails on old main (200 instead of 409). Code only.
 - #135 New test/client-records-access.test.ts (3 tests, tests only): 401 on all 26 credentials, originals and corporate routes; staff cannot revoke or delete a power of attorney, delete an original (lawyers cannot either) or delete a corporate person or filing; another firm gets 404 or empty lists everywhere, cannot link the first firm's matter, document or credential, and the AI extract makes no AI call.
-- Main now 18439a5. Suite now 105 files, 481 tests (merged files verified locally; CI on main was running at report time).
+- Main now 18439a5. Suite now 105 files, 481 tests (CI on main: success).
 
 ### Verified live
 - NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (no connection from here). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
@@ -38,7 +38,7 @@
 - Optional policy: an API key keeps working (at the lower role) when the admin who created it is demoted. Revoke keys on demotion instead?
 
 ### Next steps for the next run
-1. Confirm CI on main for 18439a5 is green. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard, the reports page and a matter page with an all-day deadline.
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard, the reports page and a matter page with an all-day deadline.
 2. Website access test still missing for the site, posts and media (staff cannot publish, change the site or upload; other firms get 404 on posts and media). Code read found them scoped; add a test that pins it.
 3. Look for other "do once" flows that an API status change could reopen (engagement letters, signatures, closing checklists, cheques) and pin each with a test.
 4. Remaining test time: about 20% is import time (isolate: false would save about 12 s, but check shared state first).
