@@ -62,9 +62,11 @@ closingRoutes.post('/case/:id', jsonBody(z.object({
   const retainUntil = b.retain_until ?? o.retain_until
   if (retainUntil < o.today) throw badRequest('The retention date is in the past.')
   const document = await db.tx(async (q) => {
-    await q.query(
+    // Only one close wins when two arrive together (or the status menu closed it meanwhile): no second letter or log entry.
+    const updated = await q.query(
       `UPDATE cases SET status = 'closed', closed_on = $3, closed_by = $4, closing_outcome = $5, closing_note = $6, retain_until = $7, updated_at = now()
-        WHERE id = $1 AND org_id = $2`, [k.id, org.id, o.today, user.id, b.outcome, b.note, retainUntil])
+        WHERE id = $1 AND org_id = $2 AND status <> 'closed' RETURNING id`, [k.id, org.id, o.today, user.id, b.outcome, b.note, retainUntil])
+    if (!updated.length) throw conflict('This matter is already closed.')
     await caseActivity(q, org.id, k.id, user.id, 'status_change',
       `Matter closed (${b.outcome})${open.length ? `; closed with open items: ${open.map((i) => i.key).join(', ')}` : ''}; file kept until ${retainUntil}`)
     if (!b.letter) return null

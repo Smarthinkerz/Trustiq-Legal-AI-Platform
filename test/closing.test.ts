@@ -72,4 +72,15 @@ describe('closing a matter', () => {
     expect((await c.get('/api/closing/retention?show=all')).data.items).toHaveLength(2)
     expect((await c.get('/api/closing/retention?format=csv')).res.headers.get('content-type')).toContain('text/csv')
   })
+
+  it('closes a matter once when two closes arrive together', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { client } } = await c.post('/api/clients', { name: 'Harbour Logistics LLC' })
+    const { data: { case: k } } = await c.post('/api/cases', { title: 'Lease claim', jurisdiction: 'oman', client_id: client.id })
+    const body = { outcome: 'won', override: true, letter: { language: 'en', share_with_client: false } }
+    const both = await Promise.all([c.post(`/api/closing/case/${k.id}`, body), c.post(`/api/closing/case/${k.id}`, body)])
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409])
+    expect(await ctx.db.one(`SELECT count(*)::int AS n FROM documents WHERE case_id = $1 AND doc_type = 'correspondence'`, [k.id])).toEqual({ n: 1 })
+    expect(await ctx.db.one(`SELECT count(*)::int AS n FROM case_activity WHERE case_id = $1 AND body LIKE 'Matter closed%'`, [k.id])).toEqual({ n: 1 })
+  })
 })
