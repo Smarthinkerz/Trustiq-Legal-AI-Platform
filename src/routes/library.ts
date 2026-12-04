@@ -247,6 +247,11 @@ libraryRoutes.post('/sources/:id/relations', jsonBody(z.object({
   if (to.org_id === null && !shared && ['repeals', 'replaces', 'amends'].includes(b.relation) && !isPlatformAdmin(c)) {
     throw forbidden('Only platform administrators can mark a shared law as amended, repealed or replaced.')
   }
+  // "Replaces" also joins the replacing source into a version chain and sets its start date, so a firm
+  // may not record a shared law as replacing something: that would change the shared law for everyone.
+  if (from.org_id === null && !shared && b.relation === 'replaces' && !isPlatformAdmin(c)) {
+    throw forbidden('Only platform administrators can record a shared law as replacing another.')
+  }
   const rel = await db.tx(async (q) => {
     const row = await q.one<{ id: string }>(
       `INSERT INTO library_relations (org_id, from_source_id, from_article, relation, to_source_id, to_article, effective_on, notes, created_by)
