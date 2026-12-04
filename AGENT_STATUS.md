@@ -2,7 +2,54 @@
 
 ## Run 2026-12-04 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-12-04 23:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-04 23:50 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (18439a5): npm ci, typecheck, CSS build and full suite pass (105 files, 481 tests, 353 s); npm audit 0 (production deps). No lint script in the repo.
+- Next step 2 from the last run: firm website site, posts and media read again for role checks and firm scoping (including the public /f/:slug media route). All scoped; added a test that pins it.
+- Next step 3 from the last run ("do once" flows): read matter closing, e-signature sign and decline, document requests, engagement letters and cheques. Two real bugs:
+  1. Closing a matter: the already closed check ran before the transaction and the update was unconditional, so two close requests at once both succeeded (two activity entries, two closing letters).
+  2. Public signing page: a decline overwrote the signer whatever its status, so a double submitted decline logged twice and emailed the firm twice, and a decline racing a signature could mark a signer who had signed as declined. A double submitted signature also emailed the firm twice.
+- Engagement letters may be prepared again by design (each is a new version); document requests and signature cancel are already guarded.
+
+### Fixed and merged (merge commit, PR CI green)
+- #136 New test/website-access.test.ts (4 tests, tests only): 401 on all 23 website routes; staff read but cannot change the site, publish, upload, edit or delete media, or run the AI writer or image tool (no AI call); lawyers publish articles but cannot change the site; another firm gets 404 on articles and media, cannot borrow a cover, file an upload under the first firm's article or take its address, and its article cannot embed or serve the first firm's media.
+- #137 Close a matter once: the close update only applies to a matter not yet closed; the second request gets 409 and rolls back. New test in test/closing.test.ts fails on old main ([200, 200]). Code only.
+- #138 One signing decision per signer, one notice: decline only applies to a pending or viewed signer; the firm is emailed only when a decision was recorded. New test in test/signatures.test.ts fails on old main (two decline events). Code only.
+- Main now 620ef6b. Suite now 106 files, 487 tests (local run on main: pass).
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here. Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Billing dates on the Gulf day: approve one small code change with a test (invoice issue and due dates, overdue and aging, invoice number year, time entry and expense default dates, practice insights invoice windows).
+- Monthly AI and document quotas reset at UTC month start (04:00 Muscat on the 1st). Subscription adjacent: approve moving the reset to Gulf midnight if wanted.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling?
+- Optional: should the WhatsApp message log be limited to owners and admins? Same question for website enquiries: any staff member can mark an enquiry contacted or declined and edit its notes (no role check, by current design).
+- Optional policy: an API key keeps working (at the lower role) when the admin who created it is demoted. Revoke keys on demotion instead?
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard, the reports page, a matter page with an all-day deadline and a signing link.
+2. Continue the "do once" sweep: client portal uploads to a document request item, KYC decisions, expert and judgment steps, originals return (double return), resolutions and notices sending, and conflict check overrides; pin each with a concurrent request test.
+3. Remaining test time: about 19% is import time (isolate: false would save about 12 s, but check shared state first).
+4. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+5. If Fathi approves, billing Gulf dates, quota reset and the renewal reminder date, each with a test.
+6. Apply the empty marker decision once Fathi answers.
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
+
 
 ## Run 2026-12-04 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-04 17:22 Muscat
