@@ -178,6 +178,12 @@ describe('consultation requests and the leads inbox', () => {
     const after = (await c.get('/api/website/leads?status=converted')).data.items[0]
     expect(after).toMatchObject({ status: 'converted', client_id: conv.data.client_id, case_id: conv.data.case.id })
     expect((await c.post(`/api/website/leads/${lead.id}/convert`, { client_id: conv.data.client_id })).status).toBe(409)
+    // It cannot be reopened and converted a second time; notes can still be added.
+    for (const status of ['new', 'contacted', 'declined']) expect((await c.patch(`/api/website/leads/${lead.id}`, { status })).status).toBe(409)
+    expect((await c.post(`/api/website/leads/${lead.id}/convert`, { client: { name: 'Mariam Al Balushi' }, case: { title: 'Tenancy dispute again', jurisdiction: 'oman' } })).status).toBe(409)
+    expect((await c.patch(`/api/website/leads/${lead.id}`, { notes: 'Engagement letter sent' })).data.lead).toMatchObject({ status: 'converted', notes: 'Engagement letter sent' })
+    expect((await c.get('/api/clients')).data.items.filter((x: any) => x.name === 'Mariam Al Balushi')).toHaveLength(1)
+    expect((await c.get(`/api/clients/${conv.data.client_id}`)).data.cases).toHaveLength(1)
 
     // Linking to an existing client without a case.
     const manual = await c.post('/api/website/leads', { name: 'Walk-in Visitor', email: 'walkin@example.com' })

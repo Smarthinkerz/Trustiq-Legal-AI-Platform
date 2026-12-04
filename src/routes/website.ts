@@ -471,8 +471,13 @@ websiteRoutes.patch('/leads/:id', jsonBody(z.object({
   const { user, org } = auth(c)
   const id = uuidParam(c.req.param('id'), 'Lead')
   const b = c.req.valid('json')
+  const { db } = c.get('deps')
+  const cur = await db.one('SELECT status FROM leads WHERE id = $1 AND org_id = $2', [id, org.id])
+  if (!cur) throw notFound('Lead')
+  // A converted enquiry stays converted: reopening it would let it be converted again into a second client and matter.
+  if (b.status && cur.status === 'converted') throw conflict('This enquiry has already been converted.')
   const { sets, values } = buildUpdate(b, ['status', 'notes'], 4)
-  const lead = await c.get('deps').db.one(
+  const lead = await db.one(
     `UPDATE leads SET ${[...sets, 'handled_by = coalesce(handled_by, $3)', 'updated_at = now()'].join(', ')} WHERE id = $1 AND org_id = $2 RETURNING *`,
     [id, org.id, user.id, ...values])
   if (!lead) throw notFound('Lead')
@@ -556,8 +561,10 @@ websiteRoutes.post('/leads/:id/convert', jsonBody(z.object({
       orgId: org.id, userId: user.id, subjectType: caseRow ? 'case' : 'client', subjectId: caseRow?.id ?? clientId!,
       subjectName: b.case?.title ?? b.client?.name ?? lead.name, matches: blocking, ...gate
     })
-    await q.query(`UPDATE leads SET status = 'converted', client_id = $3, case_id = $4, handled_by = coalesce(handled_by, $5), updated_at = now() WHERE id = $1 AND org_id = $2`,
-      [id, org.id, clientId, caseRow?.id ?? null, user.id])
+    // Guarded so two conversions sent at the same time cannot both create a client and matter.
+    const done = await q.query(`UPDATE leads SET status = 'converted', client_id = $3, case_id = $4, handled_by = coalesce(handled_by, $5), updated_at = now()
+      WHERE id = $1 AND org_id = $2 AND status <> 'converted' RETURNING id`, [id, org.id, clientId, caseRow?.id ?? null, user.id])
+    if (!done.length) throw conflict('This enquiry has already been converted.')
     return { client_id: clientId!, client_created: clientCreated, case: caseRow }
   })
   await audit(c, 'lead.converted', 'lead', id, { client_id: result.client_id, case_id: result.case?.id ?? null })
