@@ -2,7 +2,51 @@
 
 ## Run 2026-12-04 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-04 11:23 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-04 12:06 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (131ba0b): npm ci, typecheck, CSS build and full suite pass (102 files, 470 tests, 496 s); npm audit 0 (production deps). No lint script in the repo.
+- Next step 2 from the last run (areas without an access test): read compare, tasks, events, the /api/v1 key routes, signatures, document requests, credentials, originals, library, website and corporate for role checks and firm scoping. Compare, tasks and events have no role checks by design (staff read documents, run AI translation and manage the calendar); every query is scoped to the firm; existing tests already cover compare and API key isolation.
+- Two real bugs found:
+  1. Cancelling a signature request or document request answered 409 for any id it could not update, including another firm's ids, which confirmed the id existed. Swept all routes for the same pattern: only these two.
+  2. Shared law library: a firm lawyer could link a shared law as "replaces" one of the firm's own private sources. That relation rewrites the replacing source's work_id and effective_from, so it changed the shared law for every firm (versions list and point in time search). Only the reverse direction was guarded.
+
+### Fixed and merged (merge commit, PR CI green, code only)
+- #132 Cancel answers 404 unless the request belongs to the firm (409 kept for the firm's own closed requests). New test/signatures-requests-access.test.ts (4 tests): sign in on every route; staff follow but cannot send, remind, cancel or review; other firms get 404 and no mail is sent; a portal client cannot reach another client's request or signing link. Fails on old main.
+- #133 Only platform admins may record a shared law as replacing another. New test/library-access.test.ts (4 tests): sign in on every route; staff read and search but cannot add, change, link or import; other firms get 404 on private sources, chunks and links; a shared law row is unchanged after every firm attempt. Fails on old main (201).
+- Main now 1ff9849 (CI on main: success). Suite now 104 files, 478 tests.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com still unreachable (proxy: connect unreachable). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Billing dates on the Gulf day: approve one small code change with a test covering invoice issue date, default due date, overdue flags and aging (reports and client portal), invoice number year, time entry and expense default dates, and the practice insights invoice windows.
+- Monthly AI and document quotas reset at UTC month start (04:00 Muscat on the 1st). Subscription adjacent: approve moving the reset to Gulf midnight if wanted.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling?
+- Optional: should the WhatsApp message log be limited to owners and admins?
+- Optional policy: an API key keeps working (at the lower role) when the admin who created it is demoted. Revoke keys on demotion instead?
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard, the reports page and a matter page with an all-day deadline.
+2. Access tests still missing for credentials (powers of attorney: staff limits, isolation, extract AI), originals (custody register), website (site, posts, media, leads) and corporate profiles. Code read found them scoped; add tests that pin it.
+3. Remaining test time: about 19% is import time (isolate: false would save about 12 s, but check shared state first).
+4. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+5. If Fathi approves, billing Gulf dates, quota reset and the renewal reminder date, each with a test.
+6. Apply the empty marker decision once Fathi answers.
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-04 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-04 05:22 Muscat
