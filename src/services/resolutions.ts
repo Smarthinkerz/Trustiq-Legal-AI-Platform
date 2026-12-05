@@ -68,11 +68,11 @@ export function buildItems(purpose: Purpose, p: Params, extra: { removed?: { nam
       break
     }
     case 'authorise_signatory':
-      items.push({ en: `To authorise ${who(p, false)}, to sign on behalf of the company${from(false)}${auth(false)}.`, ar: `تفويض ${who(p, true)}، بالتوقيع نيابة عن الشركة${from(true)}${auth(true)}.` })
+      items.push({ en: `To authorize ${who(p, false)}, to sign on behalf of the company${from(false)}${auth(false)}.`, ar: `تفويض ${who(p, true)}، بالتوقيع نيابة عن الشركة${from(true)}${auth(true)}.` })
       break
     case 'open_bank_account':
       items.push({ en: `To open an account in the name of the company with ${p.bank}.`, ar: `فتح حساب باسم الشركة لدى ${p.bank}.` })
-      items.push({ en: `To authorise ${who(p, false)}, to operate the account${auth(false)}.`, ar: `تفويض ${who(p, true)}، بتشغيل الحساب${auth(true)}.` })
+      items.push({ en: `To authorize ${who(p, false)}, to operate the account${auth(false)}.`, ar: `تفويض ${who(p, true)}، بتشغيل الحساب${auth(true)}.` })
       break
     case 'grant_poa':
       items.push({ en: `To grant a power of attorney to ${who(p, false)}, to ${p.scope}.`, ar: `منح وكالة إلى ${who(p, true)}، وذلك من أجل ${p.scope}.` })
@@ -89,7 +89,7 @@ export function buildItems(purpose: Purpose, p: Params, extra: { removed?: { nam
   if (extra.implementer) {
     const i = extra.implementer
     items.push({
-      en: `To authorise ${i.name} to take all actions and sign all documents needed to give effect to these resolutions before the competent authorities.`,
+      en: `To authorize ${i.name} to take all actions and sign all documents needed to give effect to these resolutions before the competent authorities.`,
       ar: `تفويض ${i.name_ar || i.name} باتخاذ جميع الإجراءات وتوقيع جميع المستندات اللازمة لتنفيذ هذه القرارات أمام الجهات المختصة.`
     })
   }
