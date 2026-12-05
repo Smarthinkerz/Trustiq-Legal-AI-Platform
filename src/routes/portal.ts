@@ -187,15 +187,22 @@ portalRoutes.post('/document-requests/:id/items/:itemId', async (c) => {
   if (!kind && !image) throw new HttpError(415, 'unsupported_file', 'Upload a PDF, Word (.docx), photo (JPG or PNG) or plain-text file.')
   // Scans and protected PDFs are still accepted here: the firm asked for this file, readable text or not.
   const text = kind ? cleanText(await extractText(bytes, kind).catch(() => '')) : ''
-  const document = await insertDocument(db, {
-    orgId: org.id, userId: user.id, title: item.label.slice(0, 300), docType: 'correspondence', language: 'en', jurisdiction: null,
-    source: 'upload', content: text.slice(0, 2_000_000), caseId: item.case_id, clientId, uploadedByClient: true,
-    file: { name: file.name.slice(0, 255), mime: kind ? ACCEPTED_TYPES[kind] : image!.mime, bytes }
+  const document = await db.tx(async (q) => {
+    // Claim the item first: the firm may accept it or cancel the request while the file uploads, and then nothing is stored or filed.
+    const claimed = await q.query(
+      `UPDATE document_request_items i SET status = 'uploaded', uploaded_at = now(), reviewed_at = NULL, reject_reason = NULL
+        WHERE i.id = $1 AND i.status <> 'accepted' AND EXISTS (SELECT 1 FROM document_requests r WHERE r.id = i.request_id AND r.status = 'open') RETURNING i.id`,
+      [itemId])
+    if (!claimed.length) throw new HttpError(409, 'conflict', 'This document is no longer needed.')
+    const doc = await insertDocument(q, {
+      orgId: org.id, userId: user.id, title: item.label.slice(0, 300), docType: 'correspondence', language: 'en', jurisdiction: null,
+      source: 'upload', content: text.slice(0, 2_000_000), caseId: item.case_id, clientId, uploadedByClient: true,
+      file: { name: file.name.slice(0, 255), mime: kind ? ACCEPTED_TYPES[kind] : image!.mime, bytes }
+    })
+    await q.query('UPDATE document_request_items SET document_id = $2 WHERE id = $1', [itemId, doc.id])
+    await q.query('UPDATE document_requests SET updated_at = now() WHERE id = $1', [id])
+    return doc
   })
-  await db.query(
-    `UPDATE document_request_items SET status = 'uploaded', document_id = $2, uploaded_at = now(), reviewed_at = NULL, reject_reason = NULL WHERE id = $1`,
-    [itemId, document.id])
-  await db.query('UPDATE document_requests SET updated_at = now() WHERE id = $1', [id])
   await audit(c, 'portal.requested_document_uploaded', 'document_request', id, { item: itemId, document: document.id })
   await notifyFirm(c, org.id, clientId, item.case_id, `Requested document received: ${item.label}`,
     `${user.name} uploaded "${item.label}" for the request "${item.title}". Review it in the client's document requests.`)
