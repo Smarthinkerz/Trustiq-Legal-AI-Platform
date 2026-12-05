@@ -74,6 +74,38 @@ describe('document requests', () => {
     expect(summary.data.items[0]).toMatchObject({ items: 2, accepted: 2, status: 'completed' })
   })
 
+  it('decides each upload once when the firm and the client act at the same time', async () => {
+    const { c, portal, email, clientId } = await firmWithPortalClient()
+    const created = await c.post('/api/document-requests', { client_id: clientId, title: 'Lease renewal', items: [{ label: 'Trade licence' }] })
+    const id = created.data.request.id
+    const item = created.data.items[0]
+    const path = `/api/portal/document-requests/${id}/items/${item.id}`
+    expect((await upload(portal, path, PNG, 'licence.png')).status).toBe(201)
+
+    // A double submitted return emails the client once.
+    const before = ctx.mails.filter((m) => m.to === email && m.subject.startsWith('Please upload again')).length
+    const returns = await Promise.all([0, 1].map(() => c.post(`/api/document-requests/${id}/items/${item.id}/review`, { accepted: false, reason: 'Expired' })))
+    expect(returns.map((r) => r.status).sort()).toEqual([200, 409])
+    expect(ctx.mails.filter((m) => m.to === email && m.subject.startsWith('Please upload again')).length).toBe(before + 1)
+
+    // The client uploads again while the firm accepts: either the accepted item stays accepted, or the firm is told the file changed.
+    expect((await upload(portal, path, PNG, 'licence2.png')).status).toBe(201)
+    const race = await Promise.all([c.post(`/api/document-requests/${id}/items/${item.id}/review`, { accepted: true }), upload(portal, path, PNG, 'licence3.png')])
+    expect(race.map((r) => r.status).sort()).toContain(409)
+    const detail = (await c.get(`/api/document-requests/${id}`)).data
+    const row = await ctx.db.one(`SELECT count(*)::int AS n FROM documents WHERE client_id = $1 AND title = 'Trade licence'`, [clientId])
+    if (race[0].status === 200) {
+      // Accepted first: the late upload is refused and nothing new is filed.
+      expect(detail.items[0].status).toBe('accepted')
+      expect(detail.request.status).toBe('completed')
+      expect(row).toEqual({ n: 2 })
+    } else {
+      // Uploaded first: the firm's accept is refused and the new file waits for review.
+      expect(detail.items[0].status).toBe('uploaded')
+      expect(row).toEqual({ n: 3 })
+    }
+  })
+
   it('reminds, cancels and keeps requests private to the client and firm', async () => {
     const { c, portal, clientId } = await firmWithPortalClient()
     const r = await c.post('/api/document-requests', { client_id: clientId, title: 'KYC', items: [{ label: 'Trade licence' }] })

@@ -87,15 +87,19 @@ documentRequestsRoutes.post('/:id/items/:itemId/review', jsonBody(z.object({ acc
   const b = c.req.valid('json')
   const { db, mailer, config, log } = c.get('deps')
   const item = await db.one(
-    `SELECT i.label, i.status, r.status AS request_status, r.client_id, r.title FROM document_request_items i JOIN document_requests r ON r.id = i.request_id
+    `SELECT i.label, i.status, i.document_id, r.status AS request_status, r.client_id, r.title FROM document_request_items i JOIN document_requests r ON r.id = i.request_id
       WHERE i.id = $1 AND i.request_id = $2 AND r.org_id = $3`, [itemId, id, org.id])
   if (!item) throw notFound('Item')
   if (item.request_status === 'cancelled') throw conflict('This request was cancelled.')
   if (item.status === 'pending') throw conflict('The client has not uploaded this document yet.')
+  if (!b.accepted && item.status === 'rejected') throw conflict('This document was already returned to the client.')
   await db.tx(async (q) => {
-    await q.query(
-      `UPDATE document_request_items SET status = $2, reviewed_at = now(), reject_reason = $3 WHERE id = $1`,
-      [itemId, b.accepted ? 'accepted' : 'rejected', b.accepted ? null : b.reason])
+    // Only the upload that was looked at is decided: a new upload or another decision in between wins, and the client is emailed once.
+    const done = await q.query(
+      `UPDATE document_request_items SET status = $2, reviewed_at = now(), reject_reason = $3
+        WHERE id = $1 AND status = $4 AND document_id IS NOT DISTINCT FROM $5 RETURNING id`,
+      [itemId, b.accepted ? 'accepted' : 'rejected', b.accepted ? null : b.reason, item.status, item.document_id])
+    if (!done.length) throw conflict('This document changed at the same time. Reload and review it again.')
     if (b.accepted) await refreshRequestStatus(q, id)
     else await q.query(`UPDATE document_requests SET status = 'open', completed_at = NULL, updated_at = now() WHERE id = $1 AND status = 'completed'`, [id])
   })
