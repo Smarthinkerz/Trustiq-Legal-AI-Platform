@@ -157,7 +157,9 @@ leaseRoutes.post('/:id/renew', jsonBody(z.object({
   const starts = addDays(cur.ends_on, 1)
   if (b.ends_on <= starts) throw badRequest('The renewed lease must end after it starts.')
   const newId = await db.tx(async (q) => {
-    await q.query(`UPDATE leases SET status = 'renewed', updated_at = now() WHERE id = $1`, [id])
+    // Only an active lease is renewed: a second renewal sent at the same time finds it already renewed and stops here.
+    const claimed = await q.query(`UPDATE leases SET status = 'renewed', updated_at = now() WHERE id = $1 AND org_id = $2 AND status = 'active' RETURNING id`, [id, org.id])
+    if (!claimed.length) throw conflict('Only an active lease can be renewed.')
     await syncLeaseEvents(q, { orgId: org.id, userId: user.id, clientName: cur.client_name, lease: { ...cur, status: 'renewed' } })
     return insertLease(q, org.id, user.id, cur.client_id, cur.client_name, {
       ...cur, starts_on: starts, ends_on: b.ends_on, annual_rent: b.annual_rent ?? cur.annual_rent, frequency: b.frequency ?? cur.frequency,
