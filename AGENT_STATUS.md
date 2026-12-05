@@ -1,8 +1,51 @@
 # TrustIQ Legal agent status
 
-## Run 2026-12-05 (Muscat, UTC+4)
+## Run 2026-12-05 (last run of the day, Muscat, UTC+4)
 - Started: 2026-12-05 23:22 Muscat
-- State: RUNNING
+- Finished: 2026-12-05 23:55 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (6fee9db): npm ci, typecheck, CSS build and full suite pass; npm audit 0 (production deps). No lint script in the repo.
+- Next step 2 from the last run (race sweep on one time steps):
+  - Engagement letter acceptance runs through the signing flow (already guarded by #138). Client update publishing is already guarded (only a draft is published, mail sent once).
+  - POA revoke and restore is an idempotent toggle; cheque recoveries are additive by design; arbitration stages, hearing prep checklist, the hearing roll attendee and onboarding settings are edit forms (last write wins by design). Imports create a new batch each time by design.
+  - One real bug: lease renewal. The active check ran before the transaction and the update was unconditional, so two renew requests at once both created a new active lease (two rent schedules, two sets of deadlines).
+
+### Fixed and merged (merge commit, PR CI green, code only)
+- #144 Renew a lease once: the renewal only applies to a lease still active (scoped to the firm); the second request gets 409 and rolls back. New test in test/leases.test.ts fails on old main ([201, 201]); passed 3 runs in a row with the fix.
+- Main now 9903ef0. Local run on the branch: typecheck clean, 106 files, 491 tests pass.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here. Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Billing dates on the Gulf day: approve one small code change with a test (invoice issue and due dates, overdue and aging, invoice number year, time entry and expense default dates, practice insights invoice windows).
+- Monthly AI and document quotas reset at UTC month start (04:00 Muscat on the 1st). Subscription adjacent: approve moving the reset to Gulf midnight if wanted.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling?
+- Optional: should the WhatsApp message log be limited to owners and admins? Same question for website enquiries: any staff member can mark an enquiry contacted or declined and edit its notes (no role check, by current design).
+- Optional policy: an API key keeps working (at the lower role) when the admin who created it is demoted. Revoke keys on demotion instead?
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard, the reports page, a matter page with an all-day deadline, a signing link, a resolution, the originals register and a lease renewal.
+2. Race sweep, remaining candidates: lease rent payments and cheque recoveries sent twice (additive by design, but check whether a double submit can push paid above the instalment), KYC and conflict decisions that send mail, time capture conversions to time entries, task completion and recurring task spawning, deadline completion, and import commit (a double submitted import creates two batches).
+3. Remaining test time: about 19% is import time (isolate: false would save about 11 s, but check shared state first).
+4. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+5. If Fathi approves, billing Gulf dates, quota reset and the renewal reminder date, each with a test.
+6. Apply the empty marker decision once Fathi answers.
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-05 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-05 05:22 Muscat
