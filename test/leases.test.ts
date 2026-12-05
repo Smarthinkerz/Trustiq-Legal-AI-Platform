@@ -86,6 +86,21 @@ describe('leases', () => {
     expect((await client(ctx.app).get('/api/leases/register')).status).toBe(401)
   })
 
+  it('renews a lease once when two renewals arrive together', async () => {
+    const { c: owner } = await registered(ctx.app)
+    const cl = (await owner.post('/api/clients', { kind: 'company', name: 'Ruwi Holdings LLC' })).data.client
+    const lease = (await owner.post(`/api/leases/client/${cl.id}`, {
+      property: 'Office 12, Ruwi Plaza', use: 'commercial', counterparty: 'Blue Desk LLC', annual_rent: '12000', frequency: 'monthly',
+      notice_days: '30', starts_on: gulfDay(-300), ends_on: gulfDay(60)
+    })).data.lease
+    const both = await Promise.all([
+      owner.post(`/api/leases/${lease.id}/renew`, { ends_on: gulfDay(425) }), owner.post(`/api/leases/${lease.id}/renew`, { ends_on: gulfDay(425) })
+    ])
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409])
+    const rows = await ctx.db.query(`SELECT status FROM leases WHERE client_id = $1 ORDER BY created_at`, [cl.id])
+    expect(rows.map((r: any) => r.status)).toEqual(['renewed', 'active'])
+  })
+
   it('writes the non-renewal notice from the right side', async () => {
     const JSZip = (await import('jszip')).default
     const text = async (role: 'landlord' | 'tenant') => {
