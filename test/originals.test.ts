@@ -78,6 +78,24 @@ describe('originals register', () => {
     expect((await c.get('/api/originals/register?show=all&format=csv')).res.headers.get('content-type')).toContain('text/csv')
   })
 
+  it('records a return once when two arrive together', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { client } } = await c.post('/api/clients', { name: 'Coastal Imports LLC' })
+    const { data: { items: [orig] } } = await c.post('/api/originals', { client_id: client.id, received_on: '2026-10-01', location: 'Safe A', items: [{ kind: 'contract', description: 'Original lease' }] })
+    const ret = { action: 'returned', on_date: '2026-11-01', party: 'Mr. Saif' }
+    const both = await Promise.all([c.post(`/api/originals/${orig.id}/move`, ret), c.post('/api/originals/return', { ids: [orig.id], on_date: '2026-11-01', party: 'Mr. Saif' })])
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409])
+    expect(await ctx.db.one(`SELECT count(*)::int AS n FROM original_movements WHERE original_id = $1 AND action = 'returned'`, [orig.id])).toEqual({ n: 1 })
+    // A lodge racing a move: only one movement is recorded.
+    const { data: { items: [cheque] } } = await c.post('/api/originals', { client_id: client.id, received_on: '2026-10-01', location: 'Safe A', items: [{ kind: 'cheque', description: 'Cheque 000999' }] })
+    const race = await Promise.all([
+      c.post(`/api/originals/${cheque.id}/move`, { action: 'lodged', on_date: '2026-10-05', party: 'Muscat Primary Court' }),
+      c.post(`/api/originals/${cheque.id}/move`, { action: 'lodged', on_date: '2026-10-05', party: 'Muscat Primary Court' })
+    ])
+    expect(race.map((r) => r.status).sort()).toEqual([200, 409])
+    expect(await ctx.db.one(`SELECT count(*)::int AS n FROM original_movements WHERE original_id = $1 AND action = 'lodged'`, [cheque.id])).toEqual({ n: 1 })
+  })
+
   it('numbers receipts per firm and keeps clients and matters apart', async () => {
     const a = await registered(ctx.app)
     const b = await registered(ctx.app)
