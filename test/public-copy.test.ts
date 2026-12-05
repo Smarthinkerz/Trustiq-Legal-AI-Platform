@@ -3,7 +3,7 @@ import { setup } from './helpers'
 
 // Customer facing English uses American spelling and no en or em dash characters.
 const DASH = /[–—]/
-const BRITISH = /\b(authoris\w*|organis\w*|summaris\w*|recognis\w*|analys(e|ed|ing)|favour\w*|licen[c]e|practise|cancell(ed|ing)|colour\w*|utilis\w*|realis(e|ed|ing|ation)|programme\w*)\b/i
+const BRITISH = /\b(authoris\w*|organis\w*|summaris\w*|recognis\w*|analys(e|ed|ing)|favour\w*|licen[c]e|practise|cancell(ed|ing)|colour\w*|utilis\w*|realis(e|ed|ing|ation)|programme\w*|notaris\w*)\b/i
 
 // The app bundle's locale file is plain JavaScript without type declarations.
 const EN_LOCALE: string = '../public/static/app/locales/en.js'
@@ -55,7 +55,9 @@ describe('public copy', () => {
     // English strings shown to people from these modules (import warnings, company roles, POA text, playbook).
     for (const f of ['src/services/bulk-import.ts', 'src/services/corporate.ts', 'src/services/poa.ts', 'src/services/playbook.ts', 'src/routes/compare.ts',
       // The assistant's product help, demo workspace data and the partner analytics CSV headers.
-      'src/services/platform-help.ts', 'src/services/demo-seed.ts', 'src/routes/reports.ts']) {
+      'src/services/platform-help.ts', 'src/services/demo-seed.ts', 'src/routes/reports.ts',
+      // Bilingual corporate resolutions generated for signature.
+      'src/services/resolutions.ts']) {
       const strings = readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, '').match(/(['`])(?:(?!\1)[^\\]|\\.)*\1/g) ?? []
       expect(strings.filter((t) => /\s/.test(t) && BRITISH.test(t)), f).toEqual([])
     }

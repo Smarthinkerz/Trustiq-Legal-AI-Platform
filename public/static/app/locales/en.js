@@ -1741,7 +1741,7 @@ export default {
   "poa.valid_until": "Valid until",
   "poa.valid_hint": "Leave empty for \"until revoked\".",
   "poa.letterhead": "Print on the firm letterhead",
-  "poa.review": "Standard wording for review. The notary's own form and requirements prevail. Once notarised, add the POA under the client's IDs so its expiry is tracked.",
+  "poa.review": "Standard wording for review. The notary's own form and requirements prevail. Once notarized, add the POA under the client's IDs so its expiry is tracked.",
   "poa.download": "Download draft",
   "poa.need_agent": "Choose at least one advocate.",
   "poa.ready": "Draft downloaded.",
