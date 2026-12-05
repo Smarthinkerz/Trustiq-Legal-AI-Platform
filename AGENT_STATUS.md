@@ -2,7 +2,59 @@
 
 ## Run 2026-12-05 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-05 05:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-05 05:50 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (620ef6b): npm ci, typecheck, CSS build and full suite pass (106 files, 487 tests, 445 s); npm audit 0 (production deps). No lint script in the repo.
+- Next step 2 from the last run ("do once" sweep): client portal uploads to document request items, KYC decisions, expert and judgment steps, originals movements and returns, resolution signing, notices and conflict overrides.
+- Three real bugs (all check then act races, same class as #137 and #138):
+  1. Resolution signing: two sign requests with "apply" at once both succeeded and wrote the change into the company record twice (two manager or signatory rows).
+  2. Originals custody: a double submitted return logged two returns, and two movements racing each other could both apply.
+  3. Document requests: a double submitted return to the client emailed the client twice; a client upload arriving while the firm accepted the item flipped an accepted item back to uploaded; an accept could approve a newer file the reviewer never saw.
+- KYC decisions, experts, judgments and notices are edit forms (last write wins by design) with no outbound mail; judgment collections are separate records. Conflict overrides are logged on create and edit only. Nothing to fix there.
+- Copy: generated corporate resolutions still read "To authorise" (three items) and the POA help said "Once notarised" (missed by #97 and #103).
+- Housekeeping: a scratch benchmark script (tmp-m.mts) from an earlier run was committed in the repo root.
+
+### Fixed and merged (merge commit, PR CI green, code only)
+- #139 Sign a resolution once: the sign update only applies to a resolution not yet signed; the second request gets 409 and rolls back. New test in test/resolutions.test.ts fails on old main ([200, 200]).
+- #140 Record an original's movement once: the custody update only applies while the original is still in the status that was checked. New test in test/originals.test.ts fails on old main ([200, 200]).
+- #141 Removed tmp-m.mts from the repo root.
+- #142 Decide each requested document once: the review only applies to the upload that was read (same status and document); a second return of an already returned item answers 409 (one email); the portal upload claims the item first inside one transaction and stores nothing if the item was accepted or the request closed meanwhile. New test in test/document-requests.test.ts fails on old main ([200, 200]); stable over 3 runs.
+- #143 American spelling in generated resolutions ("authorize") and the POA help ("notarized"). Internal purpose id authorise_signatory unchanged. test/public-copy.test.ts now scans the resolutions module and notaris* spellings.
+- Main now 6fee9db. Local run on main: typecheck clean, 106 files, 490 tests pass; npm audit 0.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com still unreachable from here. Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Billing dates on the Gulf day: approve one small code change with a test (invoice issue and due dates, overdue and aging, invoice number year, time entry and expense default dates, practice insights invoice windows).
+- Monthly AI and document quotas reset at UTC month start (04:00 Muscat on the 1st). Subscription adjacent: approve moving the reset to Gulf midnight if wanted.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling?
+- Optional: should the WhatsApp message log be limited to owners and admins? Same question for website enquiries: any staff member can mark an enquiry contacted or declined and edit its notes (no role check, by current design).
+- Optional policy: an API key keeps working (at the lower role) when the admin who created it is demoted. Revoke keys on demotion instead?
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard, the reports page, a matter page with an all-day deadline, a signing link, a resolution and the originals register.
+2. Continue the race sweep on remaining one time steps: engagement letter acceptance by the client, POA revoke, lease renewals, cheque status steps (presented, bounced), arbitration stage moves, client update sending, hearing prep and roll actions, onboarding and import commits; pin each real bug with a concurrent request test.
+3. Remaining test time: about 19% is import time (isolate: false would save about 11 s, but check shared state first).
+4. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+5. If Fathi approves, billing Gulf dates, quota reset and the renewal reminder date, each with a test.
+6. Apply the empty marker decision once Fathi answers.
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
+
 
 ## Run 2026-12-04 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-12-04 23:21 Muscat
