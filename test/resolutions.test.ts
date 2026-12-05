@@ -110,6 +110,19 @@ describe('corporate resolutions', () => {
     expect((await owner.del(`/api/resolutions/${r4.data.resolution.id}`)).status).toBe(200)
   })
 
+  it('signs a resolution once when two sign requests arrive together', async () => {
+    const { c: owner } = await registered(ctx.app)
+    const co = (await owner.post('/api/clients', { kind: 'company', name: 'Harbour Marine LLC' })).data.client
+    await owner.put(`/api/corporate/client/${co.id}`, { legal_form: 'llc', cr_number: '7654321', total_shares: '100' })
+    await owner.post(`/api/corporate/client/${co.id}/people`, { name: 'Salim Al Harthy', role: 'shareholder', shares: '100' })
+    const r = (await owner.post(`/api/resolutions/client/${co.id}`, {
+      purpose: 'authorise_signatory', resolved_on: gulfDay(0), params: { person_name: 'Hamad Al Rawahi', authority: 'Bank signatory' }
+    })).data.resolution
+    const both = await Promise.all([0, 1].map(() => owner.post(`/api/resolutions/${r.id}/sign`, { signed_on: gulfDay(0), apply: true })))
+    expect(both.map((x) => x.status).sort()).toEqual([200, 409])
+    expect(await ctx.db.one(`SELECT count(*)::int AS n FROM corporate_people WHERE client_id = $1 AND name = 'Hamad Al Rawahi'`, [co.id])).toEqual({ n: 1 })
+  })
+
   it('prints a bilingual resolution with signature blocks', async () => {
     const buf = await renderResolutionDocx({
       firmName: 'Firm', letterhead: null, number: 7, body: 'shareholders', company: 'Co',

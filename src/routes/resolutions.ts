@@ -188,8 +188,12 @@ resolutionRoutes.post('/:id/sign', jsonBody(z.object({ signed_on: day, apply: z.
   const p = cur.params as Params
   const effective = p.effective_on || cur.resolved_on
   await db.tx(async (q) => {
-    await q.query(`UPDATE corporate_resolutions SET status = 'signed', signed_on = $3, applied_at = CASE WHEN $4::boolean THEN now() ELSE NULL END, updated_at = now() WHERE id = $1 AND org_id = $2`,
+    // Only a resolution not yet signed is signed: two sign requests at once must not apply the change twice.
+    const done = await q.query(
+      `UPDATE corporate_resolutions SET status = 'signed', signed_on = $3, applied_at = CASE WHEN $4::boolean THEN now() ELSE NULL END, updated_at = now()
+        WHERE id = $1 AND org_id = $2 AND status <> 'signed' RETURNING id`,
       [id, org.id, b.signed_on, applies])
+    if (!done.length) throw conflict('This resolution is already signed.')
     if (!applies) return
     if (cur.purpose === 'appoint_manager' || cur.purpose === 'authorise_signatory') {
       await q.query(
