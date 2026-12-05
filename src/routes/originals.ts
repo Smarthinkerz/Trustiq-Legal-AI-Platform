@@ -137,13 +137,15 @@ async function move(q: Queryable, orgId: string, userId: string, cur: any, b: z.
   if (b.on_date < cur.received_on) throw badRequest('The date is before the original was received.')
   if ((b.action === 'lodged' || b.action === 'returned') && !b.party) throw badRequest(b.action === 'lodged' ? 'Say where it was lodged.' : 'Say who received it.')
   if (b.action === 'moved' && !b.location) throw badRequest('Say where it is now kept.')
-  await q.query(
+  // Applies only if the original is still where it was checked: a double return or a return racing a move must not both succeed.
+  const done = await q.query(
     `UPDATE client_originals SET status = $3,
             location = CASE WHEN $4 IN ('moved', 'retrieved') AND $5::text IS NOT NULL THEN $5 ELSE location END,
             lodged_with = CASE WHEN $4 = 'lodged' THEN $6 WHEN $4 = 'retrieved' THEN NULL ELSE lodged_with END,
             returned_on = CASE WHEN $4 = 'returned' THEN $7::date ELSE returned_on END,
             returned_to = CASE WHEN $4 = 'returned' THEN $6 ELSE returned_to END, updated_at = now()
-      WHERE id = $1 AND org_id = $2`, [cur.id, orgId, next.status, b.action, b.location, b.party, b.on_date])
+      WHERE id = $1 AND org_id = $2 AND status = $8 RETURNING id`, [cur.id, orgId, next.status, b.action, b.location, b.party, b.on_date, cur.status])
+  if (!done.length) throw conflict('This original was updated at the same time. Reload and try again.')
   await q.query(`INSERT INTO original_movements (org_id, original_id, action, on_date, location, party, note, user_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [orgId, cur.id, b.action, b.on_date, b.location, b.party, b.note, userId])
 }
