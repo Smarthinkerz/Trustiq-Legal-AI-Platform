@@ -67,6 +67,18 @@ describe('Enterprise fair use', () => {
 })
 
 describe('data deletion requests', () => {
+  it('opens one request and sends one email when the same request is sent twice at once', async () => {
+    const { c } = await registered(ctx.app)
+    const before = ctx.mails.filter((m) => m.subject.startsWith('Deletion request:')).length
+    const res = await Promise.all([
+      c.post('/api/org/deletion-requests', { scope: 'workspace', reason: 'Closing the firm' }),
+      c.post('/api/org/deletion-requests', { scope: 'workspace', reason: 'Closing the firm' })
+    ])
+    expect(res.map((r) => r.status).sort()).toEqual([201, 409])
+    expect((await c.get('/api/org/deletion-requests')).data.items.filter((x: any) => x.status === 'requested')).toHaveLength(1)
+    expect(ctx.mails.filter((m) => m.subject.startsWith('Deletion request:')).length - before).toBe(1)
+  })
+
   it('lets the owner ask, emails the team and records the decision', async () => {
     const { c } = await registered(ctx.app)
     const cl = (await c.post('/api/clients', { kind: 'individual', name: 'Ahmed Client' })).data.client

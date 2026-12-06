@@ -342,12 +342,17 @@ orgRoutes.post('/deletion-requests', jsonBody(z.object({
     if (!cl) throw badRequest('Choose the client whose data should be deleted.')
     clientName = cl.name
   }
-  if (await db.one(`SELECT 1 FROM deletion_requests WHERE org_id = $1 AND status = 'requested' AND scope = $2 AND client_id IS NOT DISTINCT FROM $3`, [org.id, b.scope, b.scope === 'client' ? b.client_id : null])) {
-    throw conflict('The same deletion request is already open.')
-  }
-  const [r] = await db.query(
-    `INSERT INTO deletion_requests (org_id, requested_by, scope, client_id, reason) VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at`,
-    [org.id, user.id, b.scope, b.scope === 'client' ? b.client_id : null, b.reason ?? null])
+  // Check and insert under a per firm lock, so a double submit opens one request and sends one email.
+  const r = await db.tx(async (q) => {
+    await q.query(`SELECT pg_advisory_xact_lock(hashtext('deletion-request:' || $1::text))`, [org.id])
+    if (await q.one(`SELECT 1 FROM deletion_requests WHERE org_id = $1 AND status = 'requested' AND scope = $2 AND client_id IS NOT DISTINCT FROM $3`, [org.id, b.scope, b.scope === 'client' ? b.client_id : null])) {
+      throw conflict('The same deletion request is already open.')
+    }
+    const [row] = await q.query(
+      `INSERT INTO deletion_requests (org_id, requested_by, scope, client_id, reason) VALUES ($1, $2, $3, $4, $5) RETURNING id, created_at`,
+      [org.id, user.id, b.scope, b.scope === 'client' ? b.client_id : null, b.reason ?? null])
+    return row
+  })
   await audit(c, 'org.deletion_requested', 'deletion_request', r.id, { scope: b.scope, client_id: b.client_id ?? null })
   await mailer.send({
     to: config.firmRequestsEmail,
