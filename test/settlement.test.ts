@@ -89,3 +89,39 @@ describe('settlement negotiations', () => {
     expect((await other.c.get(`/api/settlement/case/${k.id}`)).status).toBe(404)
   })
 })
+
+describe('settlement offers edited at the same moment', () => {
+  // PGlite runs one transaction at a time, so this ordering can only be forced on PostgreSQL (the CI pass).
+  it.skipIf(!process.env.TEST_DATABASE_URL)('applies an edit and an acceptance sent together one after the other', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { client: cl } } = await c.post('/api/clients', { name: 'Sohar Marine LLC' })
+    const { data: { case: k } } = await c.post('/api/cases', { title: 'Charter hire claim', jurisdiction: 'oman', currency: 'OMR', client_id: cl.id })
+    const today = muscatToday()
+    await c.put(`/api/settlement/case/${k.id}/authority`, { position: 'receive', amount: 1000, given_on: today })
+    const offer = (await c.post(`/api/settlement/case/${k.id}`, { direction: 'theirs', amount: 1200, made_on: today })).data.offer
+    expect(offer).toMatchObject({ outside_authority: false, status: 'open' })
+    const waiting = async (n: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%settlement_offers%'`)
+        if (w.n >= n) return
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      throw new Error('requests did not queue')
+    }
+    // One lawyer corrects the figure to 800 (below the client's minimum) while another accepts the offer as it was.
+    let edit!: Promise<any>, accept!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM settlement_offers WHERE id = $1 FOR UPDATE', [offer.id])
+      edit = c.patch(`/api/settlement/${offer.id}`, { amount: 800 })
+      await waiting(1)
+      accept = c.patch(`/api/settlement/${offer.id}`, { status: 'accepted' })
+      await waiting(2)
+    })
+    expect((await edit).status).toBe(200)
+    const res = await accept
+    expect(res.status).toBe(409)
+    expect(res.data.error.code).toBe('outside_authority')
+    const [row] = (await ctx.db.query(`SELECT amount::float8 AS amount, status, outside_authority FROM settlement_offers WHERE id = $1`, [offer.id])) as any[]
+    expect(row).toEqual({ amount: 800, status: 'open', outside_authority: true })
+  })
+})
