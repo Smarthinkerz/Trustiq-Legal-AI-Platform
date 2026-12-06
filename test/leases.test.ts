@@ -112,7 +112,8 @@ describe('leases', () => {
     const both = await Promise.all([
       owner.post(`/api/leases/payments/${first.id}`, { amount: '700', paid_on: gulfDay(0) }), owner.post(`/api/leases/payments/${first.id}`, { amount: '700', paid_on: gulfDay(0) })
     ])
-    expect(both.map((r) => r.status).sort()).toEqual([200, 409])
+    // The loser is turned away either by the early check (400) or by the guarded update (409).
+    expect(both.map((r) => r.status === 200 ? 200 : r.status === 400 || r.status === 409 ? 'refused' : r.status).sort()).toEqual([200, 'refused'])
     const [row] = (await ctx.db.query(`SELECT amount::float8 AS amount, paid::float8 AS paid FROM lease_payments WHERE id = $1`, [first.id])) as any[]
     expect(row).toEqual({ amount: 1000, paid: 700 })
   })
