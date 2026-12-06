@@ -62,6 +62,33 @@ describe('client due diligence', () => {
     expect((await c.post(`/api/kyc/client/${client.id}/decision`, { decision: 'rejected', note: 'Possible sanctions match' })).data.status).toBe('rejected')
   })
 
+  // PGlite runs one transaction at a time, so this ordering can only be forced on PostgreSQL (the CI pass).
+  it.skipIf(!process.env.TEST_DATABASE_URL)('checks an approval against answers saved at the same moment', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { client } } = await c.post('/api/clients', { name: 'Batinah Logistics LLC', kind: 'company' })
+    expect((await c.put(`/api/kyc/client/${client.id}`, COMPLETE)).data.blockers).toEqual([])
+    const waiting = async () => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%client_kyc%'`)
+        if (w.n >= 1) return
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      throw new Error('request did not queue')
+    }
+    // A possible sanctions match is saved while a partner's approval is on its way.
+    let decision!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM client_kyc WHERE client_id = $1 FOR UPDATE', [client.id])
+      decision = c.post(`/api/kyc/client/${client.id}/decision`, { decision: 'approved', note: 'Standard CDD complete' })
+      await waiting()
+      await t.query(`UPDATE client_kyc SET sanctions_match = true, status = 'in_progress', updated_at = now() WHERE client_id = $1`, [client.id])
+    })
+    const res = await decision
+    expect(res.status).toBe(422)
+    expect(res.data.error.message).toContain('sanctions match')
+    expect((await c.get(`/api/kyc/client/${client.id}`)).data).toMatchObject({ status: 'in_progress', kyc: { sanctions_match: true, decided_at: null } })
+  })
+
   it('flags reviews that have fallen due and exports the register', async () => {
     const { c } = await registered(ctx.app)
     const { data: { client } } = await c.post('/api/clients', { name: 'Fatma Al Balushi' })
