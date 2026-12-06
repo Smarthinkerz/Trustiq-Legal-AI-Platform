@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit, auth, requireRole, type AppEnv } from '../context'
 import type { Queryable } from '../db'
-import { badRequest, notFound } from '../lib/errors'
+import { badRequest, conflict, notFound } from '../lib/errors'
 import { jsonBody, optText, queryParams, updateBody, uuidParam } from '../lib/http'
 import { GULF_TODAY } from '../services/credentials'
 import { DUE_SOON_DAYS, KIND_LABEL, LEGAL_FORMS, nextYear, OBLIGATION_KINDS, ownership, PERSON_ROLES, renderRegisterDocx, syncObligationEvent, warnings, type Person } from '../services/corporate'
@@ -226,6 +226,10 @@ corporateRoutes.post('/obligations/:id/done', jsonBody(z.object({ done_on: day }
   if (cur.done_on) throw badRequest('This filing is already marked done.')
   if (done_on > (await gulfToday(db))) throw badRequest('The completion date is in the future.')
   const nextId = await db.tx(async (q) => {
+    // Claim the filing first: a second request sent at the same time finds it done and rolls back,
+    // so the next year's filing and its calendar entry are created once.
+    const claimed = await q.query('UPDATE corporate_obligations SET done_on = $3, updated_at = now() WHERE id = $1 AND org_id = $2 AND done_on IS NULL RETURNING id', [id, org.id, done_on])
+    if (!claimed.length) throw conflict('This filing is already marked done.')
     await syncObligationEvent(q, { orgId: org.id, userId: user.id, clientName: cur.client_name, ob: { ...cur, done_on } })
     let next: string | null = null
     if (cur.recurs_yearly) {
@@ -237,7 +241,7 @@ corporateRoutes.post('/obligations/:id/done', jsonBody(z.object({ done_on: day }
       await q.query('UPDATE corporate_obligations SET event_id = $2 WHERE id = $1', [row.id, eventId])
       next = row.id
     }
-    await q.query('UPDATE corporate_obligations SET done_on = $3, next_id = $4, updated_at = now() WHERE id = $1 AND org_id = $2', [id, org.id, done_on, next])
+    if (next) await q.query('UPDATE corporate_obligations SET next_id = $3 WHERE id = $1 AND org_id = $2', [id, org.id, next])
     return next
   })
   await audit(c, 'corporate.filing_done', 'client', cur.client_id, { filing: id, next: nextId })
