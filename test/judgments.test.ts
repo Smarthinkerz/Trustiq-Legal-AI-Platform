@@ -68,4 +68,33 @@ describe('judgments and enforcement', () => {
     expect((await other.c.patch(`/api/judgments/${lost.data.judgment.id}`, { result: 'won' })).status).toBe(404)
     expect((await other.c.get('/api/judgments/register?show=all')).data.total).toBe(0)
   })
+
+  // PGlite runs one transaction at a time, so this ordering can only be forced on PostgreSQL (the CI pass).
+  it.skipIf(!process.env.TEST_DATABASE_URL)('marks enforcement collected when two collections that settle the award arrive together', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { client } } = await c.post('/api/clients', { name: 'Batinah Foods LLC', kind: 'company' })
+    const { data: { case: k } } = await c.post('/api/cases', { title: 'Unpaid supply invoices', jurisdiction: 'oman', client_id: client.id })
+    const j = (await c.post(`/api/judgments/case/${k.id}`, { judgment_date: muscatDay(-10), result: 'won', amount_awarded: 1000, appeal_days: 30 })).data.judgment
+    await c.patch(`/api/judgments/${j.id}`, { enforcement_status: 'in_progress' })
+    // Hold the judgment row so both collections queue, then let them run side by side.
+    const waiting = async (n: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%judgment%' AND pid <> pg_backend_pid()`)
+        if (w.n >= n) return
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      throw new Error('requests did not queue')
+    }
+    let both!: Promise<any[]>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT id FROM case_judgments WHERE id = $1 FOR UPDATE', [j.id])
+      both = Promise.all([
+        c.post(`/api/judgments/${j.id}/collections`, { collected_on: muscatDay(-1), amount: 500 }),
+        c.post(`/api/judgments/${j.id}/collections`, { collected_on: muscatDay(-1), amount: 500 })
+      ])
+      await waiting(2)
+    })
+    expect((await both).map((r) => r.status)).toEqual([201, 201])
+    expect(await ctx.db.one('SELECT enforcement_status FROM case_judgments WHERE id = $1', [j.id])).toEqual({ enforcement_status: 'collected' })
+  })
 })

@@ -184,6 +184,8 @@ judgmentRoutes.post('/:id/collections', jsonBody(z.object({
   const cur = await loadJudgment(db, org.id, id)
   if (cur.result !== 'won' && cur.result !== 'partial') throw badRequest('Collections can be recorded only for judgments in your client\'s favour.')
   await db.tx(async (q) => {
+    // One collection per judgment at a time, so the total below includes one recorded at the same moment.
+    await q.query('SELECT id FROM case_judgments WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
     await q.query('INSERT INTO judgment_collections (org_id, judgment_id, collected_on, amount, source, note, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7)',
       [org.id, id, b.collected_on, b.amount, b.source, b.note, user.id])
     // Fully collected: close the enforcement automatically unless it was already marked otherwise.
