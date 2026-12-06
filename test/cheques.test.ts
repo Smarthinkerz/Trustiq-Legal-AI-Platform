@@ -95,6 +95,36 @@ describe('returned cheques', () => {
     expect(row.recovered).toBe(700)
   })
 
+  // PGlite runs one transaction at a time, so this ordering can only be forced on PostgreSQL (the CI pass).
+  it.skipIf(!process.env.TEST_DATABASE_URL)('never lowers a cheque below what is recovered when an edit and a recovery arrive together', async () => {
+    const { c: owner } = await registered(ctx.app)
+    const cl = (await owner.post('/api/clients', { kind: 'company', name: 'Nizwa Traders LLC' })).data.client
+    const k = (await owner.post('/api/cases', { title: 'Recovery from Interior Works', jurisdiction: 'oman', client_id: cl.id })).data.case
+    const q = (await owner.post(`/api/cheques/case/${k.id}`, { drawer: 'Interior Works LLC', bank: 'Bank Dhofar', amount: '1000', cheque_date: gulfDay(-30), cheque_no: '000901', returned_on: gulfDay(-10), return_reason: 'insufficient_funds' })).data.cheque
+    expect((await owner.post(`/api/cheques/${q.id}/recovered`, { amount: '200', on: gulfDay(0) })).status).toBe(200)
+    // Hold the cheque row so a recovery of 500 queues first, then an edit to 600 that has already read 200 recovered.
+    const waiting = async (n: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'UPDATE case_cheques%'`)
+        if (w.n >= n) return
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      throw new Error('requests did not queue')
+    }
+    let recovery!: Promise<any>, edit!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT id FROM case_cheques WHERE id = $1 FOR UPDATE', [q.id])
+      recovery = owner.post(`/api/cheques/${q.id}/recovered`, { amount: '500', on: gulfDay(0) })
+      await waiting(1)
+      edit = owner.patch(`/api/cheques/${q.id}`, { amount: '600' })
+      await waiting(2)
+    })
+    expect((await recovery).status).toBe(200)
+    expect((await edit).status).toBe(409)
+    const [row] = (await ctx.db.query(`SELECT amount::float8 AS amount, recovered::float8 AS recovered FROM case_cheques WHERE id = $1`, [q.id])) as any[]
+    expect(row).toEqual({ amount: 1000, recovered: 700 })
+  })
+
   it('prints a bilingual demand letter with the unpaid total', async () => {
     const buf = await renderDemandDocx({
       firmName: 'Firm', firmNameAr: null, letterhead: null, date: '2026-10-15', days: 7, drawer: 'Gulf Builders LLC', client: 'Al Noor', clientAr: 'النور', reference: '2026-0001',
