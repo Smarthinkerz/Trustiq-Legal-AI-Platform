@@ -2,7 +2,56 @@
 
 ## Run 2026-12-06 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-06 17:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-06 17:47 Muscat
+- State: FINISHED
+
+### Audited
+- Main 6c59fa2: CI on main finished green (next step 1 from the last run). npm ci, typecheck clean, npm audit 0 (production deps). Full suite on PGlite: 104 of 106 files pass; the only 2 failures were this run's new race tests, which fail on old main by design. No lint script in the repo.
+- Local PostgreSQL 16 for race tests (data in /var/tmp/pgdata, port 5433; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test).
+- Race sweep (next step 3), "read then insert" checks:
+  1. Any check backed by a unique index (hearing outcome per hearing, firm holidays, website address, user email, fund reversal, glossary) was safe for data, but the second of two identical requests got a 500 "Something went wrong". Reproduced: hearing outcome sent twice at once gave [201, 500] on PGlite and PostgreSQL.
+  2. Starter playbook load: no lock and no unique index, so a double click loaded every starter clause and rule twice (confirmed on PostgreSQL).
+  3. Owner deletion request: a double submit opened two identical requests and emailed the team twice (confirmed on both databases).
+  4. Already safe: originals receipt numbers and resolution numbers (advisory locks), case and invoice numbers (atomic counters), originals moves (conditional update), Google Calendar sync (atomic claim), client imports (#147).
+
+### Fixed and merged (merge commit, PR CI green on PGlite and PostgreSQL 16, code only)
+- #150 Answer 409 instead of 500 when a duplicate request hits a unique index (global error handler; logs a warning with the constraint name). New tests in test/hearings.test.ts and test/deadlines.test.ts.
+- #151 Load the starter playbook once (per firm advisory lock). New test in test/playbook.test.ts.
+- #152 Open one deletion request on a double submit (check and insert in one locked transaction). New test in test/firm-extras.test.ts.
+- Main now 1dc43b8. Local on merged main: typecheck clean; the 4 touched test files pass 17 of 17 on PGlite and on PostgreSQL 16. CI on the main push was still running at report time (each PR's CI was green).
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here (proxy cannot connect). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Imports: the open case plan limit check for case imports still runs before the import transaction, so two case imports at once can both pass it. Subscription adjacent: approve moving the check inside the locked transaction if wanted.
+- Billing dates on the Gulf day: approve one small code change with a test (invoice issue and due dates, overdue and aging, invoice number year, time entry and expense default dates, practice insights invoice windows).
+- Monthly AI and document quotas reset at UTC month start (04:00 Muscat on the 1st). Subscription adjacent: approve moving the reset to Gulf midnight if wanted.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling?
+- Optional: should the WhatsApp message log be limited to owners and admins? Same question for website enquiries: any staff member can mark an enquiry contacted or declined and edit its notes (no role check, by current design).
+- Optional policy: an API key keeps working (at the lower role) when the admin who created it is demoted. Revoke keys on demotion instead?
+
+### Next steps for the next run
+1. Confirm CI on main (1dc43b8) finished green.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard, the reports page, a matter page with an all-day deadline, a signing link, a resolution, the originals register, a lease renewal and rent payment, a cheque recovery and edit, a judgment collection, a corporate filing marked done, a client import, a hearing outcome, the starter playbook load and a deletion request.
+3. Race sweep, remaining: public forms (website enquiry, firm request, portal document upload) for double submit side effects such as duplicate emails; settlement offers and KYC review steps; any other status transition done with a read then an unconditional update.
+4. Remaining test time: about 19% is import time (isolate: false would save about 14 s, but check shared state first). Full suite takes about 9 minutes locally.
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. If Fathi approves, billing Gulf dates, quota reset, the renewal reminder date and the import plan limit, each with a test.
+7. Apply the empty marker decision once Fathi answers.
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-06 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-06 11:22 Muscat
