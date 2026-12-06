@@ -92,6 +92,21 @@ describe('company secretarial', () => {
     expect((await client(ctx.app).get(`/api/corporate/client/${co.id}`)).status).toBe(401)
   })
 
+  it('rolls a yearly filing forward once when two done requests arrive together', async () => {
+    const { c: owner } = await registered(ctx.app)
+    const co = (await owner.post('/api/clients', { kind: 'company', name: 'Nizwa Trading LLC' })).data.client
+    const ob = (await owner.post(`/api/corporate/client/${co.id}/obligations`, { kind: 'cr_renewal', due_on: gulfDay(-1) })).data.obligation
+    const both = await Promise.all([
+      owner.post(`/api/corporate/obligations/${ob.id}/done`, { done_on: gulfDay(0) }), owner.post(`/api/corporate/obligations/${ob.id}/done`, { done_on: gulfDay(0) })
+    ])
+    // The loser is turned away either by the early check (400) or by the guarded update (409).
+    expect(both.map((r) => r.status === 200 ? 200 : r.status === 400 || r.status === 409 ? 'refused' : r.status).sort()).toEqual([200, 'refused'])
+    const rows = await ctx.db.query(`SELECT done_on IS NOT NULL AS done FROM corporate_obligations WHERE client_id = $1 ORDER BY created_at`, [co.id])
+    expect(rows.map((r: any) => r.done)).toEqual([true, false])
+    const evs = await ctx.db.query(`SELECT count(*)::int AS n FROM events WHERE title LIKE '%Nizwa Trading LLC' AND org_id = (SELECT org_id FROM clients WHERE id = $1)`, [co.id])
+    expect(evs[0].n).toBe(2)
+  })
+
   it('prints a bilingual register', async () => {
     const buf = await renderRegisterDocx({
       firmName: 'Firm', letterhead: null, date: '2026-10-15', today: '2026-10-15', company: { name: 'Co', name_ar: 'شركة' },
