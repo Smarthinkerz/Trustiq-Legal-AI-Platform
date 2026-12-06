@@ -2,7 +2,58 @@
 
 ## Run 2026-12-06 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-06 05:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-06 05:45 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (9903ef0): npm ci, typecheck, CSS build and full suite pass (106 files, 491 tests); no lint script in the repo.
+- Next step 2 from the last run (race sweep, remaining candidates):
+  - Time capture accept is already safe (unique source key per user, ON CONFLICT DO NOTHING). Tasks have no recurrence and the task update is idempotent. Deadline routes only calculate and manage holidays.
+  - Three real bugs:
+    1. Lease rent: the amount still due was checked before an unconditional paid = paid + amount, so two payments at once could record 1,400 paid on a 1,000 instalment.
+    2. Cheque recoveries: same pattern, recovered could exceed the cheque amount.
+    3. Corporate filings: the already done check ran before the transaction, so two done requests at once rolled a yearly filing forward twice (two next year filings, two calendar deadlines).
+  - Import commit: a double submitted client import can create duplicate clients (existing clients are read inside the transaction but two transactions both see none), and two case imports at once can both pass the open case plan limit check. Not fixed this run (plan limit is subscription adjacent; needs a design choice).
+  - Portal invite sent twice at once emails the client twice (the first link stops working). Minor, not fixed.
+
+### Fixed and merged (merge commit, PR CI green, code only)
+- #145 Never record more rent or cheque recovery than is owed: the cap is part of the update itself; the second request is refused (409, or 400 when the requests do not overlap). New tests in test/leases.test.ts and test/cheques.test.ts fail on old main ([200, 200]); passed 3 runs in a row.
+- #146 Mark a yearly filing done once: the transaction claims the filing (only while not done) before rolling it forward; the second request rolls back. New test in test/corporate.test.ts fails on old main ([200, 200]).
+- Note: CI runs the suite twice; in the second pass the requests did not overlap and the loser got 400 from the early check. The new tests accept 400 or 409 for the loser and assert the stored result.
+- Main now b2f5d32. Local: typecheck clean, full suite 106 files, 493 and 492 tests on the two branches; touched files pass on merged main.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here (proxy cannot connect). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Imports: a case import submitted twice at once can pass the open case plan limit twice (plan limit is subscription adjacent). Approve guarding imports against double submits (for example one import at a time per firm) if wanted.
+- Billing dates on the Gulf day: approve one small code change with a test (invoice issue and due dates, overdue and aging, invoice number year, time entry and expense default dates, practice insights invoice windows).
+- Monthly AI and document quotas reset at UTC month start (04:00 Muscat on the 1st). Subscription adjacent: approve moving the reset to Gulf midnight if wanted.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling?
+- Optional: should the WhatsApp message log be limited to owners and admins? Same question for website enquiries: any staff member can mark an enquiry contacted or declined and edit its notes (no role check, by current design).
+- Optional policy: an API key keeps working (at the lower role) when the admin who created it is demoted. Revoke keys on demotion instead?
+
+### Next steps for the next run
+1. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard, the reports page, a matter page with an all-day deadline, a signing link, a resolution, the originals register, a lease renewal and rent payment, a cheque recovery and a corporate filing marked done.
+2. Client import double submit: dedupe clients created by two concurrent imports (for example a per firm advisory lock inside the import transaction), with a concurrent test. Leave the case plan limit part for Fathi.
+3. Race sweep, remaining: other "add to a running total" endpoints (judgment collections, fund or trust ledgers are payments adjacent so tests only), portal invite double send, and the cheque edit that lowers the amount while a recovery is recorded.
+4. Remaining test time: about 19% is import time (isolate: false would save about 11 s, but check shared state first).
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. If Fathi approves, billing Gulf dates, quota reset and the renewal reminder date, each with a test.
+7. Apply the empty marker decision once Fathi answers.
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-05 (last run of the day, Muscat, UTC+4)
 - Started: 2026-12-05 23:22 Muscat
