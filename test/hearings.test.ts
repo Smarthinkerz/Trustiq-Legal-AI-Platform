@@ -67,6 +67,21 @@ describe('hearing records', () => {
     expect((await other.c.post('/api/hearings', { event_id: rec.data.record.next_event_id, outcome: 'other', summary: 'x' })).status).toBe(404)
   })
 
+  it('records one outcome and answers 409, not 500, when the same outcome is sent twice at once', async () => {
+    const { c } = await registered(ctx.app)
+    const k = await c.post('/api/cases', { title: 'Double click dispute', jurisdiction: 'oman' })
+    const past = new Date(Date.now() - 86400e3).toISOString()
+    for (let i = 0; i < 3; i++) {
+      const hearing = await c.post('/api/events', { title: `Hearing ${i}`, kind: 'hearing', starts_at: past, case_id: k.data.case.id })
+      const body = { event_id: hearing.data.event.id, outcome: 'reserved', summary: 'Reserved for judgment.', tasks: [{ title: `Prepare ${i}` }] }
+      const res = await Promise.all([c.post('/api/hearings', body), c.post('/api/hearings', body)])
+      expect(res.map((r) => r.status).sort()).toEqual([201, 409])
+    }
+    expect((await c.get(`/api/hearings?case_id=${k.data.case.id}`)).data.items).toHaveLength(3)
+    const tasks = (await c.get(`/api/tasks?case_id=${k.data.case.id}`)).data.items
+    expect(tasks.map((t: any) => t.title).sort()).toEqual(['Prepare 0', 'Prepare 1', 'Prepare 2'])
+  })
+
   it('writes the update in the court country time zone', () => {
     const text = clientUpdateText({
       outcome: 'reserved', caseRef: '2026-0001', caseTitle: 'Dispute', hearingAt: new Date('2026-10-01T06:00:00Z'), hearingAllDay: false, jurisdiction: 'ksa',

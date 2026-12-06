@@ -61,4 +61,15 @@ describe('deadline calculator', () => {
     // Clients of the portal cannot reach it.
     expect((await client(ctx.app).post('/api/deadlines/calculate', { start: '2026-10-07', amount: 1, unit: 'days', jurisdiction: 'oman' })).status).toBe(401)
   })
+
+  it('keeps one holiday and never answers 500 when the same holiday is added twice at once', async () => {
+    const { c } = await registered(ctx.app)
+    const body = { date: '2031-03-15', name: 'Firm closure', jurisdiction: 'oman' }
+    const res = await Promise.all([c.post('/api/deadlines/holidays', body), c.post('/api/deadlines/holidays', body)])
+    const statuses = res.map((r) => r.status).sort()
+    expect(statuses[0]).toBe(201)
+    expect([400, 409]).toContain(statuses[1])
+    const list = await c.get('/api/deadlines/holidays?year=2031')
+    expect(list.data.items.filter((h: any) => h.date === '2031-03-15')).toHaveLength(1)
+  })
 })

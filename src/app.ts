@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AppEnv, Deps } from './context'
 import { clientIp } from './context'
-import { forbidden, HttpError, tooMany, unauthorized } from './lib/errors'
+import { forbidden, HttpError, isUniqueViolation, tooMany, unauthorized } from './lib/errors'
 import { apiKeyAuth, loadSession, requireActiveSubscription } from './middleware/session'
 import authRoutes from './routes/auth'
 import orgRoutes from './routes/org'
@@ -155,6 +155,12 @@ export function createApp(deps: Deps) {
       const status = err.status
       const message = status === 413 ? 'The request is too large.' : status === 400 ? 'The request could not be understood.' : err.message
       return c.json({ error: { code: status === 413 ? 'payload_too_large' : 'bad_request', message }, requestId }, status)
+    }
+    // Two identical requests at once (a double click, a retry) can both pass a "does it exist" check; the database's
+    // unique index then refuses the second. Nothing was saved by it, so answer like the check would have.
+    if (isUniqueViolation(err)) {
+      log.warn('duplicate request refused by a unique index', { requestId, path: c.req.path, method: c.req.method, constraint: (err as { constraint?: string }).constraint })
+      return c.json({ error: { code: 'conflict', message: 'This was already saved. Refresh the page to see the latest.' }, requestId }, 409)
     }
     log.error('unhandled error', { requestId, path: c.req.path, method: c.req.method, err })
     return c.json({ error: { code: 'internal_error', message: 'Something went wrong on our side. Please try again; if it persists, contact support with the request ID.' }, requestId }, 500)
