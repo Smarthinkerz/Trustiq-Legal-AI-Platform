@@ -95,6 +95,9 @@ importsRoutes.post('/', async (c) => {
   let created = 0
   let clientsCreated = 0
   await db.tx(async (q) => {
+    // One import per firm at a time: a file submitted twice (or two files at once) must see the
+    // clients and cases the other created, or both would insert the same rows.
+    await q.query(`SELECT pg_advisory_xact_lock(hashtext('import:' || $1::text))`, [org.id])
     const clients = await existingClients(q, org.id)
     if (type === 'clients') {
       for (const r of valid) {
