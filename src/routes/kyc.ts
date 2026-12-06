@@ -97,14 +97,21 @@ kycRoutes.post('/client/:id/decision', jsonBody(z.object({ decision: z.enum(['ap
   const id = uuidParam(c.req.param('id'), 'Client')
   const { decision, note } = c.req.valid('json')
   const { db } = c.get('deps')
-  const data = await loadKyc(db, org.id, id)
-  if (!data) throw notFound('Client')
-  if (!data.kyc) throw badRequest('Fill in the due diligence first.')
-  if (decision === 'approved' && data.blockers.length) throw new HttpError(422, 'kyc_incomplete', BLOCKER_TEXT[data.blockers[0]!]!, { blockers: data.blockers })
-  if (decision === 'approved' && data.risk.effective === 'high' && !note) throw badRequest('Record why the firm accepts this high-risk client (enhanced due diligence).')
-  const review = decision === 'approved' ? nextReview(GULF_TODAY(), data.risk.effective) : null
-  await db.query(`UPDATE client_kyc SET status = $2, decided_by = $3, decided_at = now(), decision_note = $4, next_review_on = $5 WHERE client_id = $1`,
-    [id, decision, user.id, note, review])
+  // Lock the file before reading it, so the checks run on the same answers the decision is recorded against
+  // (an edit saved at the same moment either lands first and is checked, or waits and reopens the file).
+  const data = await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM client_kyc WHERE client_id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const data = await loadKyc(q, org.id, id)
+    if (!data) throw notFound('Client')
+    if (!data.kyc) throw badRequest('Fill in the due diligence first.')
+    if (decision === 'approved' && data.blockers.length) throw new HttpError(422, 'kyc_incomplete', BLOCKER_TEXT[data.blockers[0]!]!, { blockers: data.blockers })
+    if (decision === 'approved' && data.risk.effective === 'high' && !note) throw badRequest('Record why the firm accepts this high-risk client (enhanced due diligence).')
+    const review = decision === 'approved' ? nextReview(GULF_TODAY(), data.risk.effective) : null
+    await q.query(`UPDATE client_kyc SET status = $2, decided_by = $3, decided_at = now(), decision_note = $4, next_review_on = $5 WHERE client_id = $1`,
+      [id, decision, user.id, note, review])
+    return { ...data, review }
+  })
+  const review = data.review
   await audit(c, `kyc.${decision}`, 'client', id, { risk: data.risk.effective, next_review_on: review })
   return c.json(await loadKyc(db, org.id, id))
 })
