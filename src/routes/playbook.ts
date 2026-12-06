@@ -100,6 +100,8 @@ playbookRoutes.post('/starter', jsonBody(z.object({ language: z.enum(['en', 'ar'
   const { language } = c.req.valid('json')
   const { db } = c.get('deps')
   const result = await db.tx(async (q) => {
+    // One load at a time per firm, so a double click cannot pass the "already has it" checks twice.
+    await q.query(`SELECT pg_advisory_xact_lock(hashtext('playbook-starter:' || $1::text))`, [org.id])
     const clauseIds = new Map<string, string>()
     let clauses = 0
     let rules = 0
