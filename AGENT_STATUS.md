@@ -2,7 +2,57 @@
 
 ## Run 2026-12-06 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-06 11:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-06 11:45 Muscat
+- State: FINISHED
+
+### Audited
+- Baseline on main (b2f5d32): npm ci, typecheck clean, npm audit 0 (production deps). No lint script in the repo.
+- New this run: a local PostgreSQL 16 for race tests. PGlite runs one transaction at a time, so races inside a transaction only show on PostgreSQL (CI runs the suite on both).
+- Next steps 2 and 3 from the last run:
+  1. Client import double submit: confirmed on PostgreSQL. Two identical imports at once created every client twice (and two case files naming a new client created it and the case twice).
+  2. Cheque edit racing a recovery: the edit checked the new amount against a stale recovered total, so a cheque could end with 700 recovered on a 600 amount.
+  3. Judgment collections: two collections at once that together settle the award left enforcement "in progress" (each transaction summed only its own row). Collections are uncapped by design.
+  4. Portal invite double send: a resend replaces the old invite by design; a double click sends two emails with two working links. Low impact, not changed.
+  5. Lease instalments have no amount edit endpoint, so the cheque edit issue does not apply there.
+
+### Fixed and merged (merge commit, PR CI green on PGlite and PostgreSQL 16, code only)
+- #147 Import each client and case once: the import transaction takes a per firm advisory lock first. New test in test/bulk-import.test.ts fails on old main on PostgreSQL ([2, 2] created); passed 3 runs in a row with the fix.
+- #148 Never lower a cheque below what is recovered: the check is part of the edit's update (409 otherwise). New test in test/cheques.test.ts forces the ordering with a row lock on PostgreSQL; old main returned 200 and stored 600 with 700 recovered. Skipped on PGlite, ran and passed on the CI PostgreSQL pass.
+- #149 Mark enforcement collected when two collections settle a judgment together: the collection transaction locks the judgment row first. New test in test/judgments.test.ts (PostgreSQL only) fails on old main (status stayed in_progress).
+- Main now 6c59fa2. Local on merged main: typecheck clean; touched files 16 passed and 2 skipped on PGlite, 18 of 18 on PostgreSQL 16. CI on the main push was still running at report time (each PR's CI was green).
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here. Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only, CI green). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Imports: the open case plan limit check for case imports still runs before the import transaction, so two case imports at once can both pass it (duplicates themselves are now prevented by #147). Subscription adjacent: approve moving the check inside the locked transaction if wanted.
+- Billing dates on the Gulf day: approve one small code change with a test (invoice issue and due dates, overdue and aging, invoice number year, time entry and expense default dates, practice insights invoice windows).
+- Monthly AI and document quotas reset at UTC month start (04:00 Muscat on the 1st). Subscription adjacent: approve moving the reset to Gulf midnight if wanted.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling?
+- Optional: should the WhatsApp message log be limited to owners and admins? Same question for website enquiries: any staff member can mark an enquiry contacted or declined and edit its notes (no role check, by current design).
+- Optional policy: an API key keeps working (at the lower role) when the admin who created it is demoted. Revoke keys on demotion instead?
+
+### Next steps for the next run
+1. Confirm CI on main (6c59fa2) finished green.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the calendar, the dashboard, the reports page, a matter page with an all-day deadline, a signing link, a resolution, the originals register, a lease renewal and rent payment, a cheque recovery and edit, a judgment collection, a corporate filing marked done and a client import.
+3. Recheck earlier race tests that passed on PGlite only: any test written for a race inside a single transaction should be re-run against PostgreSQL (start one locally: /usr/lib/postgresql/16/bin, TEST_DATABASE_URL). Look for other "read then insert" dedupe steps inside a transaction without a lock (for example bulk actions, library and clause imports, calendar sync).
+4. Remaining test time: about 19% is import time (isolate: false would save about 11 s, but check shared state first).
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. If Fathi approves, billing Gulf dates, quota reset, the renewal reminder date and the import plan limit, each with a test.
+7. Apply the empty marker decision once Fathi answers.
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-06 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-06 05:22 Muscat
