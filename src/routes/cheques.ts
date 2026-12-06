@@ -117,12 +117,14 @@ chequeRoutes.patch('/:id', jsonBody(updateBody(fields)), async (c) => {
   validate(r)
   if (r.amount < cur.recovered) throw badRequest('The amount is less than what has already been recovered.')
   await checkOriginal(db, org.id, cur.case_id, b.original_id !== undefined ? r.original_id : null)
-  await db.query(
+  // The recovered check is repeated in the update, so a recovery recorded meanwhile cannot end up above the new amount.
+  const saved = await db.query(
     `UPDATE case_cheques SET drawer = $3, drawer_id_number = $4, bank = $5, cheque_no = $6, account_no = $7, amount = $8, currency = $9, cheque_date = $10,
        presented_on = $11, returned_on = $12, return_reason = $13, complaint_on = $14, complaint_ref = $15, written_off = $16, original_id = $17, notes = $18, updated_at = now()
-     WHERE id = $1 AND org_id = $2`,
+     WHERE id = $1 AND org_id = $2 AND recovered <= $8 + 0.0005 RETURNING id`,
     [id, org.id, r.drawer, r.drawer_id_number, r.bank, r.cheque_no, r.account_no, r.amount, r.currency, r.cheque_date, r.presented_on, r.returned_on,
       r.return_reason, r.complaint_on, r.complaint_ref, r.written_off, r.original_id, r.notes])
+  if (!saved.length) throw conflict('The amount is less than what has already been recovered.')
   const before = status(cur), after = status(r)
   if (before !== after) await caseActivity(db, org.id, cur.case_id, user.id, 'cheque', `Cheque no. ${r.cheque_no}: ${before.replace('_', ' ')} → ${after.replace('_', ' ')}`)
   await audit(c, 'cheque.updated', 'case', cur.case_id, { cheque: id })
