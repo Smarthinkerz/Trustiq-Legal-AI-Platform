@@ -19,3 +19,6 @@ export const conflict = (message: string) => new HttpError(409, 'conflict', mess
 export const paymentRequired = (code: string, message: string) => new HttpError(402, code, message)
 export const tooMany = (message = 'Too many requests. Please try again shortly.') => new HttpError(429, 'rate_limited', message)
 export const unavailable = (code: string, message: string) => new HttpError(503, code, message)
+
+/** True for a PostgreSQL unique violation, such as a second identical request racing the first one. */
+export const isUniqueViolation = (err: unknown) => (err as { code?: unknown } | null)?.code === '23505'
