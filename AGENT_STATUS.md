@@ -2,7 +2,58 @@
 
 ## Run 2026-12-06 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-12-06 23:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-07 00:00 Muscat
+- State: FINISHED
+
+### Audited
+- CI on main 1dc43b8 (last run's merges) finished green (next step 1).
+- Baseline on main: npm ci, typecheck clean, npm audit 0 (production deps). No lint script in the repo.
+- NEW BLOCKER: GitHub Actions no longer runs. Both PR runs this evening ended in seconds with "The job was not started because your account is locked due to a billing issue." Tests were run locally instead (see below).
+- Race sweep (next step 3):
+  1. KYC decision: the approval read the file, checked the blockers, then wrote the decision with no lock. Reproduced on PostgreSQL: a possible sanctions match saved at the same moment was approved (200). Compliance risk.
+  2. Settlement offer edit: read, merge and write back every field with no lock. Reproduced on PostgreSQL: a correction to 800 (below the client's minimum of 1,000) and an acceptance sent together both returned 200; the stored result was an accepted offer of 1,200 (the correction was lost and the authority check ran on the stale amount).
+  3. Already safe: lead convert (guarded update), portal requested document upload (claims the item first), corporate, cheque, lease and judgment flows fixed in earlier runs.
+  4. Not changed (design choice, low impact): a double submitted website contact form creates two enquiries and emails the partners twice; a double submitted requested document upload stores two documents for the item (the second replaces the link). The public firm request form leads into checkout, so it was not touched.
+
+### Fixed and merged (merge commit, code only)
+- #153 Check a KYC approval against the answers it is recorded on (lock the file, read, check and record in one transaction). New PostgreSQL test in test/kyc.test.ts fails on old main, passed 3 runs in a row with the fix.
+- #154 Apply settlement offer edits sent together one after the other (lock the offer, read and write in one transaction). New PostgreSQL test in test/settlement.test.ts fails on old main, passed 3 runs in a row with the fix.
+- Verification (CI could not run): on the combined merge of both branches, typecheck clean, CSS build ok, full suite on PGlite 106 files, 499 passed and 4 PostgreSQL only skipped; full suite on PostgreSQL 16, 106 files, 503 of 503 passed. Main is now c44b813, identical to the tested tree.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here. Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- NEW: GitHub account billing lock. GitHub Actions refuses to start jobs ("account is locked due to a billing issue"), so no CI runs on any push or pull request. Fix the billing in GitHub settings (the agent did not touch it). Until then the agent verifies every merge with the full suite locally on PGlite and PostgreSQL 16.
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- Optional: ignore an identical website enquiry sent twice within a minute (one enquiry, one email)? And should a client's second upload for the same requested document replace the first or be refused while the first awaits review?
+- Imports: the open case plan limit check for case imports still runs before the import transaction, so two case imports at once can both pass it. Subscription adjacent: approve moving the check inside the locked transaction if wanted.
+- Billing dates on the Gulf day: approve one small code change with a test (invoice issue and due dates, overdue and aging, invoice number year, time entry and expense default dates, practice insights invoice windows).
+- Monthly AI and document quotas reset at UTC month start (04:00 Muscat on the 1st). Subscription adjacent: approve moving the reset to Gulf midnight if wanted.
+- Renewal reminder date: approve showing the Gulf calendar date of plan expiry in the reminder email (subscription adjacent).
+- After hosting is back: sign in once with every address in PLATFORM_ADMIN_EMAILS (or remove unused ones). Email verification for admin accounts needs a database migration; ask before the agent builds it.
+- .dev.vars remains in git history; rotate any real key it held.
+- Copy claims to confirm: "Your documents are never used to train AI models" and "Set up your firm in two minutes".
+- Launch checklist items outside the code (counsel review of /terms and /privacy, AI provider DPA, SMTP SPF/DKIM, backups and uptime monitoring, Tap and Thawani live payment tests, subscription VAT decision).
+- Decide the empty value marker in app tables and generated documents (a lone em dash): keep it, or replace with a word such as "None" or "Not set".
+- Invoice and receipt documents and subscription and AI pack charge descriptions still contain dash separators. Payments adjacent: approve a copy only change if wanted.
+- Should English legal translations (Arabic to English) also use American spelling?
+- Optional: should the WhatsApp message log be limited to owners and admins? Same question for website enquiries: any staff member can mark an enquiry contacted or declined and edit its notes (no role check, by current design).
+- Optional policy: an API key keeps working (at the lower role) when the admin who created it is demoted. Revoke keys on demotion instead?
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again (look at the latest run on main). While it is locked, verify every merge locally with the full suite on PGlite and on PostgreSQL 16 (start one: /usr/lib/postgresql/16/bin, data in /var/tmp/pgdata, port 5433, user trustiq, TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). Run the PostgreSQL pass in the background: the two passes together take longer than one 10 minute tool call.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, /blog, /developers, a firm site /f/:slug, the dashboard, a KYC approval, a settlement offer acceptance, plus the flows listed in earlier runs.
+3. Race sweep, remaining: other edit routes that read a row, merge the body and write every field back with no lock (search for "updateBody(" and check each PATCH handler: cases, clients, tasks, deadlines, hearings, engagements, poa, notices, resolutions, experts). Fix the ones where a lost update changes a legal or compliance outcome.
+4. Apply Fathi's answers on the open questions above once given.
+5. Test time: about 17% is import time (isolate: false would save time, but check shared state first).
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
+
 
 ## Run 2026-12-06 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-06 17:21 Muscat
