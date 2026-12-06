@@ -142,4 +142,14 @@ describe('clause bank and playbook review', () => {
     expect((await b.c.post('/api/playbook/review', { document_id: doc.id })).status).toBe(404)
     expect((await b.c.get(`/api/playbook/reviews?document_id=${doc.id}`)).data.items).toHaveLength(0)
   })
+
+  it('loads the starter playbook once when it is requested twice at once', async () => {
+    const { c } = await registered(ctx.app)
+    const res = await Promise.all([c.post('/api/playbook/starter', { language: 'en' }), c.post('/api/playbook/starter', { language: 'en' })])
+    expect(res.map((r) => r.status)).toEqual([200, 200])
+    expect(res.map((r) => r.data.clauses).sort()).toEqual([0, STARTER_CLAUSES.length])
+    expect(res.map((r) => r.data.rules).sort()).toEqual([0, STARTER_RULES.length])
+    expect((await c.get('/api/clauses')).data.items).toHaveLength(STARTER_CLAUSES.length)
+    expect((await c.get('/api/playbook/rules')).data.items).toHaveLength(STARTER_RULES.length)
+  })
 })
