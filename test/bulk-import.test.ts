@@ -113,6 +113,29 @@ describe('bulk import', () => {
     expect((await upload(c, '/api/import', 'cases', 'cases.csv', csv)).data).toMatchObject({ created: 0, skipped_count: 3 })
   })
 
+  it('creates each client once when the same file is imported twice at the same time', async () => {
+    const { c } = await registered(ctx.app)
+    const csv = 'Client name,Email\nHarbor Logistics LLC,ops@harbor.test\nSalma Al Hinai,salma@hinai.test\n'
+    const both = await Promise.all([
+      upload(c, '/api/import', 'clients', 'clients.csv', csv),
+      upload(c, '/api/import', 'clients', 'clients.csv', csv)
+    ])
+    expect(both.map((r) => r.status)).toEqual([200, 200])
+    expect(both.map((r) => r.data.created).sort()).toEqual([0, 2])
+    const names = (await c.get('/api/clients?pageSize=50')).data.items.map((k: any) => k.name).sort()
+    expect(names).toEqual(['Harbor Logistics LLC', 'Salma Al Hinai'])
+    // Two case files naming the same new client create that client and each case once.
+    const cases = 'Title,Client\nUnpaid invoices claim,Desert Builders LLC\n'
+    const twice = await Promise.all([
+      upload(c, '/api/import', 'cases', 'cases.csv', cases),
+      upload(c, '/api/import', 'cases', 'cases.csv', cases)
+    ])
+    expect(twice.map((r) => r.data.created).sort()).toEqual([0, 1])
+    expect(twice.map((r) => r.data.clients_created).sort()).toEqual([0, 1])
+    expect((await c.get('/api/clients?q=Desert')).data.items).toHaveLength(1)
+    expect((await c.get('/api/cases?pageSize=10')).data.items.filter((k: any) => k.title === 'Unpaid invoices claim')).toHaveLength(1)
+  })
+
   it('requires a title column, accepts a manual column mapping and offers templates', async () => {
     const { c } = await registered(ctx.app)
     const bad = await upload(c, '/api/import', 'cases', 'x.csv', 'Client,Court\nA,B\n')
