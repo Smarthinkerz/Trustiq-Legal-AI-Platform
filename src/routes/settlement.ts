@@ -164,16 +164,20 @@ settlementRoutes.patch('/:id', jsonBody(updateBody(offerShape)), async (c) => {
   const { user, org } = auth(c)
   const b = c.req.valid('json') as Record<string, any>
   const { db } = c.get('deps')
-  const cur = await loadOffer(db, org.id, uuidParam(c.req.param('id'), 'Offer'))
-  if (b.document_id && !(await db.query('SELECT 1 FROM documents WHERE id = $1 AND case_id = $2', [b.document_id, cur.case_id])).length) throw badRequest('Choose a document from this matter.')
-  const o: any = { ...cur }
-  for (const [key, v] of Object.entries(b)) if (v !== undefined && key !== 'confirm_outside_authority') o[key] = v
-  // A response closes the offer; record when unless given.
-  if (o.status !== 'open' && cur.status === 'open' && !o.responded_on) {
-    o.responded_on = (await db.query(`SELECT to_char(${GULF_TODAY}, 'YYYY-MM-DD') AS d`))[0].d
-  }
-  const outside = check(o, await loadAuthority(db, cur.case_id), !!b.confirm_outside_authority)
-  await db.tx(async (q) => {
+  const id = uuidParam(c.req.param('id'), 'Offer')
+  // Lock the offer before reading it, so two edits at once apply one after the other: the second sees the
+  // first (no edit is lost) and the authority check runs on the figures actually saved.
+  const { cur, o, outside } = await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM settlement_offers WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const cur = await loadOffer(q, org.id, id)
+    if (b.document_id && !(await q.query('SELECT 1 FROM documents WHERE id = $1 AND case_id = $2', [b.document_id, cur.case_id])).length) throw badRequest('Choose a document from this matter.')
+    const o: any = { ...cur }
+    for (const [key, v] of Object.entries(b)) if (v !== undefined && key !== 'confirm_outside_authority') o[key] = v
+    // A response closes the offer; record when unless given.
+    if (o.status !== 'open' && cur.status === 'open' && !o.responded_on) {
+      o.responded_on = (await q.query(`SELECT to_char(${GULF_TODAY}, 'YYYY-MM-DD') AS d`))[0].d
+    }
+    const outside = check(o, await loadAuthority(q, cur.case_id), !!b.confirm_outside_authority)
     await q.query(
       `UPDATE settlement_offers SET direction = $3, amount = $4, currency = $5, terms = $6, made_on = $7, expires_on = $8, without_prejudice = $9, status = $10,
               responded_on = $11, outside_authority = $12, document_id = $13, notes = $14, updated_at = now() WHERE id = $1 AND org_id = $2`,
@@ -182,6 +186,7 @@ settlementRoutes.patch('/:id', jsonBody(updateBody(offerShape)), async (c) => {
     if (o.status !== cur.status) {
       await caseActivity(q, org.id, cur.case_id, user.id, 'settlement', `Settlement offer of ${o.amount} ${o.currency} (${o.direction}): ${cur.status} → ${o.status}`)
     }
+    return { cur, o, outside }
   })
   await audit(c, o.status === 'accepted' && cur.status !== 'accepted' ? 'settlement.offer_accepted' : 'settlement.offer_updated', 'case', cur.case_id,
     { offer: cur.id, status: o.status, outside_authority: outside })
