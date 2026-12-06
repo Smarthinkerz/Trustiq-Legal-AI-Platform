@@ -81,6 +81,19 @@ describe('returned cheques', () => {
     expect((await client(ctx.app).get('/api/cheques/register')).status).toBe(401)
   })
 
+  it('never records more than is owed when two recoveries arrive together', async () => {
+    const { c: owner } = await registered(ctx.app)
+    const cl = (await owner.post('/api/clients', { kind: 'company', name: 'Sohar Supplies LLC' })).data.client
+    const k = (await owner.post('/api/cases', { title: 'Recovery from Coastal Works', jurisdiction: 'oman', client_id: cl.id })).data.case
+    const q = (await owner.post(`/api/cheques/case/${k.id}`, { drawer: 'Coastal Works LLC', bank: 'Bank Muscat', amount: '1000', cheque_date: gulfDay(-30), cheque_no: '000900', returned_on: gulfDay(-10), return_reason: 'insufficient_funds' })).data.cheque
+    const both = await Promise.all([
+      owner.post(`/api/cheques/${q.id}/recovered`, { amount: '700', on: gulfDay(0) }), owner.post(`/api/cheques/${q.id}/recovered`, { amount: '700', on: gulfDay(0) })
+    ])
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409])
+    const [row] = (await ctx.db.query(`SELECT recovered::float8 AS recovered FROM case_cheques WHERE id = $1`, [q.id])) as any[]
+    expect(row.recovered).toBe(700)
+  })
+
   it('prints a bilingual demand letter with the unpaid total', async () => {
     const buf = await renderDemandDocx({
       firmName: 'Firm', firmNameAr: null, letterhead: null, date: '2026-10-15', days: 7, drawer: 'Gulf Builders LLC', client: 'Al Noor', clientAr: 'النور', reference: '2026-0001',

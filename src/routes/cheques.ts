@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit, auth, requireRole, type AppEnv } from '../context'
 import type { Queryable } from '../db'
-import { badRequest, notFound } from '../lib/errors'
+import { badRequest, conflict, notFound } from '../lib/errors'
 import { jsonBody, optText, queryParams, updateBody, uuidParam } from '../lib/http'
 import { outstanding, renderDemandDocx, RETURN_REASONS, status, UNACTIONED_DAYS } from '../services/cheques'
 import { GULF_TODAY } from '../services/credentials'
@@ -140,8 +140,14 @@ chequeRoutes.post('/:id/recovered', jsonBody(z.object({ amount: z.coerce.number(
   const left = Math.round((cur.amount - cur.recovered) * 1000) / 1000
   if (b.amount > left + 0.0005) throw badRequest(`Only ${left} ${cur.currency} is still owed on this cheque.`)
   if (b.on > (await db.one(`SELECT to_char(${GULF_TODAY}, 'YYYY-MM-DD') AS d`))!.d) throw badRequest('The payment date is in the future.')
-  await db.query(`UPDATE case_cheques SET recovered = recovered + $3, last_recovered_on = GREATEST(COALESCE(last_recovered_on, $4::date), $4::date), updated_at = now() WHERE id = $1 AND org_id = $2`,
+  // The cap is checked again in the update itself, so two recoveries sent together cannot exceed the cheque amount.
+  const done = await db.query(`UPDATE case_cheques SET recovered = recovered + $3, last_recovered_on = GREATEST(COALESCE(last_recovered_on, $4::date), $4::date), updated_at = now()
+    WHERE id = $1 AND org_id = $2 AND recovered + $3 <= amount + 0.0005 RETURNING id`,
     [id, org.id, b.amount, b.on])
+  if (!done.length) {
+    const now = await loadCheque(db, org.id, id)
+    throw conflict(`Only ${Math.max(0, Math.round((now.amount - now.recovered) * 1000) / 1000)} ${now.currency} is still owed on this cheque.`)
+  }
   const after = await loadCheque(db, org.id, id)
   await caseActivity(db, org.id, cur.case_id, user.id, 'cheque', `Recovered ${b.amount} ${cur.currency} on cheque no. ${cur.cheque_no}${outstanding(after) === 0 ? ' (paid in full)' : `, ${outstanding(after)} ${cur.currency} still owed`}`)
   await audit(c, 'cheque.recovered', 'case', cur.case_id, { cheque: id, amount: b.amount })

@@ -183,7 +183,15 @@ leaseRoutes.post('/payments/:id', jsonBody(z.object({ amount: z.coerce.number().
   const left = Math.round((p.amount - p.paid) * 1000) / 1000
   if (b.amount > left + 0.0005) throw badRequest(`Only ${left} is still due on this instalment.`)
   if (b.paid_on > (await db.one(`SELECT to_char(${GULF_TODAY}, 'YYYY-MM-DD') AS d`))!.d) throw badRequest('The payment date is in the future.')
-  await db.query('UPDATE lease_payments SET paid = paid + $2, paid_on = $3, method = COALESCE($4, method), reference = COALESCE($5, reference) WHERE id = $1', [id, b.amount, b.paid_on, b.method, b.reference])
+  // The cap is checked again in the update itself, so two payments sent together cannot take paid above the instalment.
+  const done = await db.query(
+    `UPDATE lease_payments SET paid = paid + $2, paid_on = $3, method = COALESCE($4, method), reference = COALESCE($5, reference)
+     WHERE id = $1 AND org_id = $6 AND paid + $2 <= amount + 0.0005 RETURNING id`,
+    [id, b.amount, b.paid_on, b.method, b.reference, org.id])
+  if (!done.length) {
+    const [now] = await db.query('SELECT (amount - paid)::float8 AS left FROM lease_payments WHERE id = $1 AND org_id = $2', [id, org.id])
+    throw conflict(`Only ${Math.max(0, Math.round((now?.left ?? 0) * 1000) / 1000)} is still due on this instalment.`)
+  }
   await audit(c, 'lease.rent_recorded', 'client', p.client_id, { lease: p.lease_id, amount: b.amount })
   return c.json({ lease: await loadLease(db, org.id, p.lease_id) })
 })

@@ -101,6 +101,22 @@ describe('leases', () => {
     expect(rows.map((r: any) => r.status)).toEqual(['renewed', 'active'])
   })
 
+  it('never records more rent than an instalment when two payments arrive together', async () => {
+    const { c: owner } = await registered(ctx.app)
+    const cl = (await owner.post('/api/clients', { kind: 'company', name: 'Seeb Estates LLC' })).data.client
+    const lease = (await owner.post(`/api/leases/client/${cl.id}`, {
+      property: 'Villa 7, Al Mawaleh', use: 'residential', counterparty: 'Salim Al Hinai', annual_rent: '12000', frequency: 'monthly',
+      notice_days: '30', starts_on: gulfDay(-20), ends_on: gulfDay(340)
+    })).data.lease
+    const [first] = (await ctx.db.query(`SELECT id FROM lease_payments WHERE lease_id = $1 ORDER BY due_on LIMIT 1`, [lease.id])) as any[]
+    const both = await Promise.all([
+      owner.post(`/api/leases/payments/${first.id}`, { amount: '700', paid_on: gulfDay(0) }), owner.post(`/api/leases/payments/${first.id}`, { amount: '700', paid_on: gulfDay(0) })
+    ])
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409])
+    const [row] = (await ctx.db.query(`SELECT amount::float8 AS amount, paid::float8 AS paid FROM lease_payments WHERE id = $1`, [first.id])) as any[]
+    expect(row).toEqual({ amount: 1000, paid: 700 })
+  })
+
   it('writes the non-renewal notice from the right side', async () => {
     const JSZip = (await import('jszip')).default
     const text = async (role: 'landlord' | 'tenant') => {
