@@ -1,5 +1,41 @@
 # TrustIQ Legal agent status
 
+## Run 2026-12-07 (fourth run of the day, Muscat, UTC+4)
+- Started: 2026-12-07 23:21 Muscat
+- Finished: 2026-12-07 23:45 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (latest runs on main end with a job that never starts, 0 steps). Verified locally instead.
+- Baseline on main f2e7b02: npm ci, typecheck clean, npm audit 0 (production deps). No lint script in the repo.
+- Race sweep on POST action routes (next step 3):
+  1. Hearing preparation AI note: the route read the checklist, waited for the AI (several seconds), then wrote its merged checklist back. A box ticked by a colleague during that wait was silently unticked. Reproduced in a test that holds the AI reply open. Fixed (#165).
+  2. Safe: hearing outcome (unique key per hearing, the transaction rolls back the next hearing on a double submit), task and event edits (write only the fields sent), time capture accept (unique source key), signature cancel and credential revoke (single guarded update), clause translation and other AI drafting routes (return a draft, save nothing).
+
+### Fixed and merged (merge commit, code only)
+- #165 Keep hearing checklist ticks made while the AI note is written. The AI route re-reads the checklist under a lock on the hearing's event row before saving; the checklist save takes the same lock. New test in test/hearing-prep.test.ts fails on old main and passed 3 runs in a row with the fix.
+- Verification (CI could not run), in a separate worktree on the PR branch: typecheck clean; PGlite 106 files, 500 passed, 16 PostgreSQL only skipped; PostgreSQL 16, 106 files, 516 of 516 passed. Main is now c0e30fb, tree identical to the tested tree.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (the proxy cannot connect to either host). Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- All other open items from the 2026-12-06 fourth run below still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, empty value marker, dash separators in invoice and charge text, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify every merge locally in a separate worktree (/var/tmp/verify, node_modules linked): full suite on PGlite, then PostgreSQL 16 (initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start on port 5433 with its log in /var/tmp/pg.log, createdb trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). Chain both in one nohup job (about 7.5 and 5 minutes). Do not start a full run in the main checkout and then edit files there.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, a hearing prep checklist tick during an AI note, plus the flows listed in earlier runs.
+3. Race sweep, remaining POST action routes: resolutions sign and apply (corporate register changes), engagement letter creation (case fee fields), arbitration timetable import (/steps with source ai), document request and portal actions not yet covered, website blog post edits (optional).
+4. Apply Fathi's answers on the open questions once given.
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
+
 ## Run 2026-12-07 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-07 17:22 Muscat
 - Finished: 2026-12-07 17:52 Muscat
