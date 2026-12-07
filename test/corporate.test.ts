@@ -121,3 +121,36 @@ describe('company secretarial', () => {
     expect(xml).toContain('100%')
   })
 })
+
+describe('company filings edited at the same moment', () => {
+  // PGlite runs one transaction at a time, so this ordering can only be forced on PostgreSQL (the CI pass).
+  it.skipIf(!process.env.TEST_DATABASE_URL)('keeps the calendar entry completed when a filing is edited as it is marked done', async () => {
+    const { c } = await registered(ctx.app)
+    const co = (await c.post('/api/clients', { kind: 'company', name: 'Sea Breeze Trading LLC' })).data.client
+    const ob = (await c.post(`/api/corporate/client/${co.id}/obligations`, { kind: 'agm', due_on: gulfDay(-1), recurs_yearly: false })).data.obligation
+    expect(ob.event_id).toBeTruthy()
+    const waiting = async (count: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`)
+        if (w.n >= count) return
+        await new Promise((res) => setTimeout(res, 25))
+      }
+      throw new Error('requests did not queue')
+    }
+    // One staff member marks the AGM held while another adds a note to it.
+    let done!: Promise<any>, note!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM corporate_obligations WHERE id = $1 FOR UPDATE', [ob.id])
+      done = c.post(`/api/corporate/obligations/${ob.id}/done`, { done_on: gulfDay(0) })
+      await waiting(1)
+      note = c.patch(`/api/corporate/obligations/${ob.id}`, { notes: 'Minutes signed by both partners.' })
+      await waiting(2)
+    })
+    expect((await done).status).toBe(200)
+    expect((await note).status).toBe(200)
+    const after = await ctx.db.one(`SELECT to_char(done_on, 'YYYY-MM-DD') AS done_on, notes, event_id FROM corporate_obligations WHERE id = $1`, [ob.id])
+    expect(after).toMatchObject({ done_on: gulfDay(0), notes: 'Minutes signed by both partners.' })
+    const ev = await ctx.db.one('SELECT completed_at FROM events WHERE id = $1', [after!.event_id])
+    expect(ev!.completed_at).not.toBeNull()
+  })
+})

@@ -146,16 +146,20 @@ corporateRoutes.patch('/people/:id', jsonBody(updateBody(personShape)), async (c
   const id = uuidParam(c.req.param('id'), 'Person')
   const b = c.req.valid('json') as Partial<PersonFields>
   const { db } = c.get('deps')
-  const cur = await db.one(`SELECT ${PEOPLE_COLS} FROM corporate_people WHERE id = $1 AND org_id = $2`, [id, org.id])
-  if (!cur) throw notFound('Person')
-  const r: any = { ...cur }
-  for (const [k, v] of Object.entries(b)) if (v !== undefined) r[k] = v
-  checkDates(r)
-  if (r.role !== 'shareholder') r.shares = null
-  const [row] = await db.query(
-    `UPDATE corporate_people SET name = $3, name_ar = $4, role = $5, is_entity = $6, nationality = $7, id_number = $8, shares = $9, position = $10, signing_authority = $11,
-            appointed_on = $12, ceased_on = $13, notes = $14, updated_at = now() WHERE id = $1 AND org_id = $2 RETURNING ${PEOPLE_COLS}`,
-    [id, org.id, r.name, r.name_ar, r.role, r.is_entity, r.nationality, r.id_number, r.shares, r.position, r.signing_authority, r.appointed_on, r.ceased_on, r.notes])
+  // Lock the person before reading, so two edits at once apply one after the other.
+  const { cur, row } = await db.tx(async (q) => {
+    const cur = await q.one(`SELECT ${PEOPLE_COLS} FROM corporate_people WHERE id = $1 AND org_id = $2 FOR UPDATE`, [id, org.id])
+    if (!cur) throw notFound('Person')
+    const r: any = { ...cur }
+    for (const [k, v] of Object.entries(b)) if (v !== undefined) r[k] = v
+    checkDates(r)
+    if (r.role !== 'shareholder') r.shares = null
+    const [row] = await q.query(
+      `UPDATE corporate_people SET name = $3, name_ar = $4, role = $5, is_entity = $6, nationality = $7, id_number = $8, shares = $9, position = $10, signing_authority = $11,
+              appointed_on = $12, ceased_on = $13, notes = $14, updated_at = now() WHERE id = $1 AND org_id = $2 RETURNING ${PEOPLE_COLS}`,
+      [id, org.id, r.name, r.name_ar, r.role, r.is_entity, r.nationality, r.id_number, r.shares, r.position, r.signing_authority, r.appointed_on, r.ceased_on, r.notes])
+    return { cur, row }
+  })
   await audit(c, 'corporate.person_updated', 'client', cur.client_id, { person: id })
   return c.json({ person: row })
 })
@@ -202,14 +206,18 @@ corporateRoutes.patch('/obligations/:id', jsonBody(updateBody(obligationShape)),
   const id = uuidParam(c.req.param('id'), 'Filing')
   const b = c.req.valid('json')
   const { db } = c.get('deps')
-  const cur = await loadObligation(db, org.id, id)
-  const r: any = { ...cur }
-  for (const [k, v] of Object.entries(b)) if (v !== undefined) r[k] = v
-  if (!r.title) r.title = KIND_LABEL[r.kind as keyof typeof KIND_LABEL][0]
-  await db.tx(async (q) => {
+  // Lock the filing before reading it, so an edit sent at the same moment as "mark done" sees the filing
+  // done and leaves its calendar entry completed (and two edits apply one after the other).
+  const cur = await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM corporate_obligations WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const cur = await loadObligation(q, org.id, id)
+    const r: any = { ...cur }
+    for (const [k, v] of Object.entries(b)) if (v !== undefined) r[k] = v
+    if (!r.title) r.title = KIND_LABEL[r.kind as keyof typeof KIND_LABEL][0]
     const eventId = await syncObligationEvent(q, { orgId: org.id, userId: user.id, clientName: cur.client_name, ob: r })
     await q.query(`UPDATE corporate_obligations SET kind = $3, title = $4, due_on = $5, recurs_yearly = $6, notes = $7, event_id = $8, updated_at = now() WHERE id = $1 AND org_id = $2`,
       [id, org.id, r.kind, r.title, r.due_on, r.recurs_yearly, r.notes, eventId])
+    return cur
   })
   await audit(c, 'corporate.filing_updated', 'client', cur.client_id, { filing: id })
   return c.json({ obligation: await loadObligation(db, org.id, id) })
