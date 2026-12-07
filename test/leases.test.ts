@@ -132,3 +132,57 @@ describe('leases', () => {
     expect(await text('tenant')).toContain('Our client will vacate and hand over the property on 31/12/2026')
   })
 })
+
+describe('lease terms changed while rent is being recorded', () => {
+  // PGlite runs one transaction at a time, so these orderings can only be forced on PostgreSQL (the CI pass).
+  const waiting = async (n: number) => {
+    for (let i = 0; i < 200; i++) {
+      const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%lease_payments%'`)
+      if (w.n >= n) return
+      await new Promise((r) => setTimeout(r, 25))
+    }
+    throw new Error('requests did not queue')
+  }
+  const newLease = async () => {
+    const { c: owner } = await registered(ctx.app)
+    const cl = (await owner.post('/api/clients', { kind: 'company', name: 'Bawshar Holdings LLC' })).data.client
+    const lease = (await owner.post(`/api/leases/client/${cl.id}`, {
+      property: 'Flat 12, Bawshar Heights', use: 'residential', counterparty: 'Khalid Al Rawahi', annual_rent: '12000', frequency: 'monthly',
+      notice_days: '30', starts_on: gulfDay(-20), ends_on: gulfDay(340)
+    })).data.lease
+    const [first] = (await ctx.db.query(`SELECT id FROM lease_payments WHERE lease_id = $1 ORDER BY due_on LIMIT 1`, [lease.id])) as any[]
+    return { owner, lease, first }
+  }
+
+  it.skipIf(!process.env.TEST_DATABASE_URL)('keeps rent recorded while a change of rent is on its way', async () => {
+    const { owner, lease, first } = await newLease()
+    let edit!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM lease_payments WHERE id = $1 FOR UPDATE', [first.id])
+      edit = owner.patch(`/api/leases/${lease.id}`, { annual_rent: '13200' })
+      await waiting(1)
+      // Rent is recorded against the first instalment before the edit gets to the schedule.
+      await t.query(`UPDATE lease_payments SET paid = 500, paid_on = $2 WHERE id = $1`, [first.id, gulfDay(0)])
+    })
+    const res = await edit
+    expect(res.status).toBe(409)
+    const [row] = (await ctx.db.query(`SELECT amount::float8 AS amount, paid::float8 AS paid FROM lease_payments WHERE id = $1`, [first.id])) as any[]
+    expect(row).toEqual({ amount: 1000, paid: 500 })
+    const [l] = (await ctx.db.query(`SELECT annual_rent::float8 AS annual_rent FROM leases WHERE id = $1`, [lease.id])) as any[]
+    expect(l.annual_rent).toBe(12000)
+  })
+
+  it.skipIf(!process.env.TEST_DATABASE_URL)('explains a payment refused because the schedule was just rewritten', async () => {
+    const { owner, first } = await newLease()
+    let pay!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      // The new schedule replaces the instalment while the payment is on its way.
+      await t.query('DELETE FROM lease_payments WHERE id = $1', [first.id])
+      pay = owner.post(`/api/leases/payments/${first.id}`, { amount: '500', paid_on: gulfDay(0) })
+      await waiting(1)
+    })
+    const res = await pay
+    expect(res.status).toBe(409)
+    expect(res.data.error.message).toContain('Reload the lease')
+  })
+})
