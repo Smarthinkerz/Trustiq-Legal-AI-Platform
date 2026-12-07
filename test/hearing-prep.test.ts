@@ -90,4 +90,37 @@ describe('hearing preparation', () => {
     expect(text).toContain('الأهداف\n• قبول الأصول')
     expect(text).toContain('☑ إحضار الأصل\n☐ طباعة المذكرة')
   })
+  it('keeps items ticked while the AI note is being written', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { case: k } } = await c.post('/api/cases', { title: 'Cheque claim', jurisdiction: 'oman' })
+    await c.post('/api/tasks', { title: 'Get the bank return memo', case_id: k.id })
+    const ev = await c.post('/api/events', { title: 'Hearing', kind: 'hearing', case_id: k.id, starts_at: new Date(Date.now() + 3 * 86400e3).toISOString() })
+    const id = ev.data.event.id
+    const start = (await c.get(`/api/hearing-prep/${id}`)).data.checklist
+    expect(start.length).toBeGreaterThan(0)
+
+    // The AI takes its time; meanwhile a colleague ticks the first item.
+    const real = ctx.ai.complete.bind(ctx.ai)
+    let release!: () => void
+    let started!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    const asked = new Promise<void>((r) => { started = r })
+    ctx.ai.complete = async (args: any) => { started(); await gate; return real(args) }
+    try {
+      ctx.ai.nextReply = JSON.stringify({ summary: 'x', objectives: ['y'], arguments: [], requests: [], bring: [], risks: [], open_questions: [], checklist: ['Print three copies of the memo'] })
+      const pending = c.post(`/api/hearing-prep/${id}/ai`, { language: 'en' })
+      await asked
+      const ticked = start.map((x: any, i: number) => ({ ...x, done: i === 0 }))
+      expect((await c.put(`/api/hearing-prep/${id}/checklist`, { checklist: ticked })).status).toBe(200)
+      release()
+      const r = await pending
+      expect(r.status).toBe(201)
+      expect(r.data.prep.checklist[0]).toMatchObject({ text: start[0].text, done: true })
+      expect(r.data.prep.checklist.map((x: any) => x.text)).toContain('Print three copies of the memo')
+    } finally {
+      ctx.ai.complete = real
+    }
+    const saved = (await c.get(`/api/hearing-prep/${id}`)).data.checklist
+    expect(saved[0]).toMatchObject({ text: start[0].text, done: true })
+  })
 })

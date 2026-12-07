@@ -47,16 +47,20 @@ hearingPrepRoutes.post('/:id/ai', jsonBody(z.object({ language: z.enum(['en', 'a
   let note
   try { note = normalizePrep(parseJsonObject(result.text)) } catch { throw new HttpError(502, 'ai_bad_output', 'The AI returned an unreadable note. Please try again.') }
   if (!note.summary && !note.objectives.length) throw new HttpError(502, 'ai_bad_output', 'The AI returned an empty note. Please try again.')
-  // Keep what is already on the checklist (and ticked), then add the AI's items.
-  const current: CheckItem[] = prep?.checklist?.length ? prep.checklist : baseChecklist(facts, language)
-  const seen = new Set(current.map((x) => x.text.trim().toLowerCase()))
-  const checklist = [...current, ...note.checklist.filter((t) => !seen.has(t.toLowerCase())).map((text) => ({ text, done: false }))].slice(0, 40)
-  await db.tx(async (q) => {
+  // Keep what is on the checklist when saving (and ticked), then add the AI's items. The checklist is read again
+  // under the hearing's lock: items ticked while the AI was writing are kept.
+  const checklist = await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM events WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const [saved] = await q.query('SELECT checklist FROM hearing_preps WHERE event_id = $1', [id])
+    const current: CheckItem[] = saved?.checklist?.length ? saved.checklist : (prep?.checklist?.length ? prep.checklist : baseChecklist(facts, language))
+    const seen = new Set(current.map((x) => x.text.trim().toLowerCase()))
+    const checklist = [...current, ...note.checklist.filter((t) => !seen.has(t.toLowerCase())).map((text) => ({ text, done: false }))].slice(0, 40)
     await q.query(
       `INSERT INTO hearing_preps (event_id, org_id, case_id, language, content, checklist, model, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (event_id) DO UPDATE SET language = $4, content = $5, checklist = $6, model = $7, created_by = $8, updated_at = now()`,
       [id, org.id, facts.case.id, language, JSON.stringify(note), JSON.stringify(checklist), result.model, user.id])
     await recordAiUsage(q, org.id, user.id, 'hearing_prep', result)
+    return checklist
   })
   await logAiUse(db, { orgId: org.id, userId: user.id, feature: 'hearing_prep', model: result.model, caseId: facts.case.id, prompt: `Hearing preparation (${language})`, output: JSON.stringify(note) })
   await audit(c, 'ai.hearing_prep', 'event', id, { language, model: result.model })
@@ -70,9 +74,12 @@ hearingPrepRoutes.put('/:id/checklist', jsonBody(z.object({
   const { user, org } = auth(c)
   const { id, facts } = await load(c)
   const { checklist } = c.req.valid('json')
-  await c.get('deps').db.query(
-    `INSERT INTO hearing_preps (event_id, org_id, case_id, checklist, created_by) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (event_id) DO UPDATE SET checklist = $4, updated_at = now()`, [id, org.id, facts.case.id, JSON.stringify(checklist), user.id])
+  await c.get('deps').db.tx(async (q: any) => {
+    await q.query('SELECT 1 FROM events WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    await q.query(
+      `INSERT INTO hearing_preps (event_id, org_id, case_id, checklist, created_by) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (event_id) DO UPDATE SET checklist = $4, updated_at = now()`, [id, org.id, facts.case.id, JSON.stringify(checklist), user.id])
+  })
   return c.json({ checklist })
 })
 
