@@ -127,6 +127,11 @@ leaseRoutes.patch('/:id', jsonBody(updateBody(fields)), async (c) => {
   const termsChanged = TERMS.some((k) => b[k] !== undefined && b[k] !== cur[k])
   if (termsChanged && cur.collected > 0) throw conflict('Rent has been recorded against this lease. Renew it to change the term or rent.')
   await db.tx(async (q) => {
+    if (termsChanged) {
+      // Lock the instalments and check again: rent recorded since the lease was read must not be wiped by the new schedule.
+      const rows = await q.query('SELECT paid::float8 AS paid FROM lease_payments WHERE lease_id = $1 FOR UPDATE', [id])
+      if (rows.some((p: any) => p.paid > 0)) throw conflict('Rent has been recorded against this lease. Renew it to change the term or rent.')
+    }
     await q.query(
       `UPDATE leases SET case_id = $3, client_role = $4, property = $5, use = $6, counterparty = $7, counterparty_id_number = $8, registration_no = $9, starts_on = $10,
          ends_on = $11, annual_rent = $12, currency = $13, frequency = $14, deposit = $15, notice_days = $16, status = $17, notes = $18, updated_at = now() WHERE id = $1 AND org_id = $2`,
@@ -190,6 +195,7 @@ leaseRoutes.post('/payments/:id', jsonBody(z.object({ amount: z.coerce.number().
     [id, b.amount, b.paid_on, b.method, b.reference, org.id])
   if (!done.length) {
     const [now] = await db.query('SELECT (amount - paid)::float8 AS left FROM lease_payments WHERE id = $1 AND org_id = $2', [id, org.id])
+    if (!now) throw conflict('The rent schedule of this lease has just changed. Reload the lease and record the payment again.')
     throw conflict(`Only ${Math.max(0, Math.round((now?.left ?? 0) * 1000) / 1000)} is still due on this instalment.`)
   }
   await audit(c, 'lease.rent_recorded', 'client', p.client_id, { lease: p.lease_id, amount: b.amount })
