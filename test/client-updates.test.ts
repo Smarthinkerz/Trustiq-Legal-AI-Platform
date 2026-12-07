@@ -108,3 +108,52 @@ describe('client updates', () => {
     expect(list.data.items[0]).toMatchObject({ emailed: 0, published_by_name: me.user.name })
   })
 })
+
+describe('client updates edited while they are being sent', () => {
+  // PGlite runs one transaction at a time, so these orderings can only be forced on PostgreSQL (the CI pass).
+  const waiting = async (n: number) => {
+    for (let i = 0; i < 200; i++) {
+      const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%case_updates%'`)
+      if (w.n >= n) return
+      await new Promise((r) => setTimeout(r, 25))
+    }
+    throw new Error('requests did not queue')
+  }
+
+  it.skipIf(!process.env.TEST_DATABASE_URL)('refuses an edit that lands after the update was sent', async () => {
+    const { c, portal, caseId } = await firmWithPortalClient()
+    const u = (await c.post(`/api/client-updates/case/${caseId}`, { language: 'en', title: 'Hearing adjourned', body: 'The hearing moved to next month.' })).data.update
+    let edit!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM case_updates WHERE id = $1 FOR UPDATE', [u.id])
+      edit = c.patch(`/api/client-updates/${u.id}`, { body: 'DRAFT NOTE: do not send yet.' })
+      await waiting(1)
+      // The update is sent while the edit is on its way.
+      await t.query(`UPDATE case_updates SET status = 'published', published_at = now() WHERE id = $1`, [u.id])
+    })
+    const res = await edit
+    expect(res.status).toBe(409)
+    const seen = (await portal.get(`/api/portal/cases/${caseId}`)).data.updates
+    expect(seen.map((x: any) => x.body)).toEqual(['The hearing moved to next month.'])
+  })
+
+  it.skipIf(!process.env.TEST_DATABASE_URL)('emails the text that was published when an edit is saved just before sending', async () => {
+    const { c, email, caseId } = await firmWithPortalClient()
+    const u = (await c.post(`/api/client-updates/case/${caseId}`, { language: 'en', title: 'Hearing date', body: 'The hearing is on the 5th.' })).data.update
+    let edit!: Promise<any>, pub!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM case_updates WHERE id = $1 FOR UPDATE', [u.id])
+      edit = c.patch(`/api/client-updates/${u.id}`, { body: 'The hearing is on the 12th.' })
+      await waiting(1)
+      pub = c.post(`/api/client-updates/${u.id}/publish`, { whatsapp: false })
+      await waiting(2)
+    })
+    expect((await edit).status).toBe(200)
+    const res = await pub
+    expect(res.status).toBe(200)
+    expect(res.data.update.body).toBe('The hearing is on the 12th.')
+    const mail = ctx.mails.find((m) => m.to === email && m.subject.startsWith('Hearing date'))
+    expect(mail?.text).toContain('The hearing is on the 12th.')
+    expect(mail?.text).not.toContain('the 5th')
+  })
+})

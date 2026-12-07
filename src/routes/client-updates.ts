@@ -151,9 +151,11 @@ clientUpdateRoutes.patch('/:id', jsonBody(updateBody(draftShape)), async (c) => 
   if (u.status !== 'draft') throw conflict('A published update cannot be changed. Send a new update instead.')
   const b = c.req.valid('json') as Partial<{ language: string; title: string; body: string }>
   const fix = (v: string | undefined) => (v != null && (b.language ?? u.language) === 'ar' ? isolateDates(v) : v ?? null)
-  await db.query(
-    `UPDATE case_updates SET language = COALESCE($2, language), title = COALESCE($3, title), body = COALESCE($4, body), updated_at = now() WHERE id = $1`,
+  // Only a draft is changed: an edit that arrives just after the update was sent stops here instead of rewriting what the client received.
+  const saved = await db.query(
+    `UPDATE case_updates SET language = COALESCE($2, language), title = COALESCE($3, title), body = COALESCE($4, body), updated_at = now() WHERE id = $1 AND status = 'draft' RETURNING id`,
     [u.id, b.language ?? null, fix(b.title), fix(b.body)])
+  if (!saved.length) throw conflict('A published update cannot be changed. Send a new update instead.')
   return c.json({ update: await loadUpdate(db, org.id, u.id) })
 })
 
@@ -178,9 +180,11 @@ clientUpdateRoutes.post('/:id/publish', jsonBody(z.object({ email: z.boolean().d
   if (u.ai_drafted && !c.req.valid('json').reviewed) throw badRequest('Confirm that you have checked this AI draft before sending it to the client.')
   const k = await loadCase(db, org.id, u.case_id)
   if (!k.client_id) throw badRequest('This matter has no client to update.')
-  const claimed = await db.query(
-    `UPDATE case_updates SET status = 'published', published_at = now(), published_by = $2, updated_at = now() WHERE id = $1 AND status = 'draft' RETURNING id`, [u.id, user.id])
-  if (!claimed.length) throw conflict('This update has already been sent.')
+  const [claimed] = await db.query(
+    `UPDATE case_updates SET status = 'published', published_at = now(), published_by = $2, updated_at = now() WHERE id = $1 AND status = 'draft' RETURNING language, title, body`, [u.id, user.id])
+  if (!claimed) throw conflict('This update has already been sent.')
+  // Send the text as published, not as first read: an edit saved a moment before the claim is what the client sees in the portal.
+  Object.assign(u, claimed)
   await caseActivity(db, org.id, k.id, user.id, 'note', `Client update sent: ${u.title}`)
   let emailed = 0
   if (c.req.valid('json').email && mailer.configured) {
