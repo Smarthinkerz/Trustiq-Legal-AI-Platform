@@ -98,3 +98,37 @@ describe('judgments and enforcement', () => {
     expect(await ctx.db.one('SELECT enforcement_status FROM case_judgments WHERE id = $1', [j.id])).toEqual({ enforcement_status: 'collected' })
   })
 })
+
+describe('judgments edited at the same moment', () => {
+  // PGlite runs one transaction at a time, so this ordering can only be forced on PostgreSQL (the CI pass).
+  it.skipIf(!process.env.TEST_DATABASE_URL)('keeps a new appeal deadline when another edit is sent together', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { case: k } } = await c.post('/api/cases', { title: 'Supply contract claim', jurisdiction: 'oman', currency: 'OMR' })
+    const j = (await c.post(`/api/judgments/case/${k.id}`, { judgment_date: muscatDay(-2), result: 'lost' })).data.judgment
+    expect(j.appeal_deadline).toBeNull()
+    const waiting = async (count: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`)
+        if (w.n >= count) return
+        await new Promise((res) => setTimeout(res, 25))
+      }
+      throw new Error('requests did not queue')
+    }
+    // One lawyer enters the appeal deadline while another records the enforcement file number.
+    let deadline!: Promise<any>, file!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM case_judgments WHERE id = $1 FOR UPDATE', [j.id])
+      deadline = c.patch(`/api/judgments/${j.id}`, { appeal_deadline: muscatDay(28) })
+      await waiting(1)
+      file = c.patch(`/api/judgments/${j.id}`, { enforcement_file_no: 'EX-2026-77' })
+      await waiting(2)
+    })
+    expect((await deadline).status).toBe(200)
+    expect((await file).status).toBe(200)
+    const after = (await c.get(`/api/judgments/case/${k.id}`)).data.items.find((x: any) => x.id === j.id)
+    expect(after).toMatchObject({ appeal_deadline: muscatDay(28), enforcement_file_no: 'EX-2026-77' })
+    expect(after.appeal_event_id).toBeTruthy()
+    const evs = await ctx.db.query(`SELECT id FROM events WHERE case_id = $1 AND title LIKE 'Appeal deadline%'`, [k.id])
+    expect(evs.map((e: any) => e.id)).toEqual([after.appeal_event_id])
+  })
+})

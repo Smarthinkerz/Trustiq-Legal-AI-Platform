@@ -57,7 +57,7 @@ const outstanding = (j: { result: string; amount_awarded: number; costs_awarded:
   j.result === 'won' || j.result === 'partial' ? Math.max(0, Math.round((j.amount_awarded + j.costs_awarded - j.collected) * 1000) / 1000) : 0
 const withOutstanding = <T extends { result: string; amount_awarded: number; costs_awarded: number; collected: number }>(j: T) => ({ ...j, outstanding: outstanding(j) })
 
-async function loadJudgment(db: Db, orgId: string, id: string): Promise<any> {
+async function loadJudgment(db: Pick<Db, 'one'>, orgId: string, id: string): Promise<any> {
   const j = await db.one(`SELECT ${COLS}, k.reference, k.title AS case_title FROM case_judgments j JOIN cases k ON k.id = j.case_id WHERE j.id = $1 AND j.org_id = $2`, [id, orgId])
   if (!j) throw notFound('Judgment')
   return j
@@ -135,12 +135,15 @@ judgmentRoutes.patch('/:id', jsonBody(updateBody(fields)), async (c) => {
   const id = uuidParam(c.req.param('id'), 'Judgment')
   const b = c.req.valid('json')
   const { db } = c.get('deps')
-  const cur = await loadJudgment(db, org.id, id)
-  const judgmentDate = b.judgment_date ?? cur.judgment_date
-  const appealDeadline = b.appeal_days ? addDays(judgmentDate, b.appeal_days) : b.appeal_deadline !== undefined ? b.appeal_deadline : cur.appeal_deadline
-  if (appealDeadline && appealDeadline < judgmentDate) throw badRequest('The appeal deadline is before the judgment date.')
-  const set = (k: keyof typeof b, v: unknown) => (b[k] !== undefined ? v : (cur as any)[k])
-  await db.tx(async (q) => {
+  // Lock the judgment before reading it, so two edits at once apply one after the other: an appeal deadline
+  // is not undone by another edit sent at the same moment, and its calendar entry is made once.
+  const cur = await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM case_judgments WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const cur = await loadJudgment(q, org.id, id)
+    const judgmentDate = b.judgment_date ?? cur.judgment_date
+    const appealDeadline = b.appeal_days ? addDays(judgmentDate, b.appeal_days) : b.appeal_deadline !== undefined ? b.appeal_deadline : cur.appeal_deadline
+    if (appealDeadline && appealDeadline < judgmentDate) throw badRequest('The appeal deadline is before the judgment date.')
+    const set = (k: keyof typeof b, v: unknown) => (b[k] !== undefined ? v : (cur as any)[k])
     await q.query(
       `UPDATE case_judgments SET judgment_date = $3, court = $4, degree = $5, judgment_no = $6, result = $7, summary = $8, currency = $9,
               amount_awarded = $10, costs_awarded = $11, appeal_deadline = $12, appeal_decision = $13, enforcement_status = $14,
@@ -154,6 +157,7 @@ judgmentRoutes.patch('/:id', jsonBody(updateBody(fields)), async (c) => {
       orgId: org.id, userId: user.id, reference: cur.reference,
       judgment: { id, case_id: cur.case_id, appeal_event_id: cur.appeal_event_id, appeal_deadline: appealDeadline, appeal_decision: set('appeal_decision', b.appeal_decision) }
     })
+    return cur
   })
   await audit(c, 'judgment.updated', 'case', cur.case_id, { judgment: id })
   return c.json({ judgment: withOutstanding(await loadJudgment(db, org.id, id)) })
