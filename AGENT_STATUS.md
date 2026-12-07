@@ -2,7 +2,46 @@
 
 ## Run 2026-12-07 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-07 17:22 Muscat
-- State: RUNNING
+- Finished: 2026-12-07 17:52 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (latest runs on main end with a job that never starts, 0 steps). Verified locally instead.
+- Baseline on main 0f3df8c: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps). No lint script in the repo.
+- Race sweep, finish (next step 3):
+  1. Originals register edit: a note saved at the same moment as a move to another safe wrote the old location back. Reproduced on PostgreSQL.
+  2. Clauses: an English edit and an Arabic edit saved together each wrote the other language's old wording back. Reproduced on PostgreSQL.
+  3. Playbook rules and library sources: safe (the update writes only the fields sent).
+  4. Scripted sweep of every PATCH handler for a read, merge and write back with no lock found two more: cheques (fixed, see below) and website blog posts (low impact, not changed).
+  5. Race sweep is now complete for PATCH routes.
+
+### Fixed and merged (merge commit, code only)
+- #162 Keep an original's new location when an edit is sent during a move. New PostgreSQL test in test/originals.test.ts.
+- #163 Keep both languages when clause edits are sent together. New PostgreSQL test in test/playbook.test.ts.
+- #164 Keep a cheque's complaint and return dates when edits are sent together (409 kept for an amount overtaken by a recovery recorded meanwhile). New PostgreSQL test in test/cheques.test.ts; the existing recovery race test now counts any lock wait on case_cheques.
+- Each new test fails on old main and passed 3 runs in a row with its fix.
+- Verification (CI could not run), on the combined tree in a separate worktree: typecheck clean; PGlite 106 files, 499 passed, 16 PostgreSQL only skipped; PostgreSQL 16, 106 files, 515 of 515 passed. Main is now f2e7b02, tree identical to the tested tree.
+- Note for future runs: verify in a separate git worktree (/var/tmp/verify with node_modules linked); switching branches in the main checkout during a background run spoils it.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here. Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- All other open items from the 2026-12-06 fourth run below still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, empty value marker, dash separators in invoice and charge text, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify every merge locally in a separate worktree: full suite on PGlite, then on PostgreSQL 16 (initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start on port 5433 with its log in /var/tmp/pg.log, createdb trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). Chain the two passes in one nohup background job (about 6 and 4.5 minutes).
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, an originals move plus note, a clause edit in both languages, a cheque complaint date, plus the flows listed in earlier runs.
+3. Race sweep on POST action routes (not PATCH): look for actions that read a row outside a transaction and then write fields computed from it with no guard (for example status changes on tasks, hearings, deadlines). Website blog post edits: optional, same lock pattern.
+4. Apply Fathi's answers on the open questions once given.
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-07 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-07 11:22 Muscat
