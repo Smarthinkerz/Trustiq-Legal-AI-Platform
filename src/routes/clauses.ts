@@ -54,15 +54,19 @@ clauseRoutes.patch('/:id', jsonBody(updateBody(clauseFields)), async (c) => {
   const id = uuidParam(c.req.param('id'), 'Clause')
   const b = c.req.valid('json')
   const { db } = c.get('deps')
-  const cur = await db.one('SELECT body_en, body_ar FROM clauses WHERE id = $1 AND org_id = $2', [id, org.id])
-  if (!cur) throw notFound('Clause')
-  const next = { body_en: b.body_en !== undefined ? b.body_en : cur.body_en, body_ar: b.body_ar !== undefined ? b.body_ar : cur.body_ar }
-  if (!next.body_en && !next.body_ar) throw badRequest('Enter the clause wording in English, Arabic or both.')
-  const clause = await db.one(
-    `UPDATE clauses SET title = coalesce($3, title), category = coalesce($4, category), body_en = $5, body_ar = $6,
-        note = CASE WHEN $7::boolean THEN $8 ELSE note END, updated_at = now()
-      WHERE id = $1 AND org_id = $2 RETURNING ${CLAUSE_COLS}`,
-    [id, org.id, b.title ?? null, b.category ?? null, next.body_en, next.body_ar, b.note !== undefined, b.note ?? null])
+  // Lock the clause before reading it, so an English and an Arabic edit sent together both stick:
+  // neither writes the other language's old wording back.
+  const clause = await db.tx(async (q) => {
+    const cur = await q.one('SELECT body_en, body_ar FROM clauses WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    if (!cur) throw notFound('Clause')
+    const next = { body_en: b.body_en !== undefined ? b.body_en : cur.body_en, body_ar: b.body_ar !== undefined ? b.body_ar : cur.body_ar }
+    if (!next.body_en && !next.body_ar) throw badRequest('Enter the clause wording in English, Arabic or both.')
+    return q.one(
+      `UPDATE clauses SET title = coalesce($3, title), category = coalesce($4, category), body_en = $5, body_ar = $6,
+          note = CASE WHEN $7::boolean THEN $8 ELSE note END, updated_at = now()
+        WHERE id = $1 AND org_id = $2 RETURNING ${CLAUSE_COLS}`,
+      [id, org.id, b.title ?? null, b.category ?? null, next.body_en, next.body_ar, b.note !== undefined, b.note ?? null])
+  })
   await audit(c, 'clause.updated', 'clause', id)
   return c.json({ clause })
 })

@@ -153,3 +153,32 @@ describe('clause bank and playbook review', () => {
     expect((await c.get('/api/playbook/rules')).data.items).toHaveLength(STARTER_RULES.length)
   })
 })
+
+describe('clauses edited at the same moment', () => {
+  // PGlite runs one transaction at a time, so this ordering can only be forced on PostgreSQL.
+  it.skipIf(!process.env.TEST_DATABASE_URL)('keeps both languages when an English and an Arabic edit are sent together', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { clause } } = await c.post('/api/clauses', { title: 'Governing law', category: 'general', body_en: 'This agreement is governed by the laws of Oman.', body_ar: 'يخضع هذا الاتفاق لقوانين سلطنة عمان.' })
+    const waiting = async (count: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%clauses%'`)
+        if (w.n >= count) return
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      throw new Error('requests did not queue')
+    }
+    let en!: Promise<any>, ar!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM clauses WHERE id = $1 FOR UPDATE', [clause.id])
+      en = c.patch(`/api/clauses/${clause.id}`, { body_en: 'This agreement is governed by the laws of the Sultanate of Oman.' })
+      await waiting(1)
+      ar = c.patch(`/api/clauses/${clause.id}`, { body_ar: 'يخضع هذا الاتفاق ويفسر وفقا لقوانين سلطنة عمان.' })
+      await waiting(2)
+    })
+    expect((await en).status).toBe(200)
+    expect((await ar).status).toBe(200)
+    expect(await ctx.db.one('SELECT body_en, body_ar FROM clauses WHERE id = $1', [clause.id])).toEqual({
+      body_en: 'This agreement is governed by the laws of the Sultanate of Oman.', body_ar: 'يخضع هذا الاتفاق ويفسر وفقا لقوانين سلطنة عمان.'
+    })
+  })
+})
