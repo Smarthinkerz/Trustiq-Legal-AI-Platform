@@ -2,7 +2,44 @@
 
 ## Run 2026-12-07 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-07 05:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-07 06:05 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (no job can start). Verified locally instead.
+- Baseline on main c44b813: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps). No lint script in the repo.
+- Race sweep (next step 3), PATCH routes that read a row, merge the body and write every field back:
+  1. Client updates: the edit checked "draft" and then saved with no condition, so an edit arriving just after publishing rewrote text the client had already been sent. Publishing also emailed the text read before its claim, so a just-saved edit reached the portal but not the email. Reproduced on PostgreSQL.
+  2. Leases: a change of rent or term checked "no rent recorded" outside any lock, then rewrote the schedule (deletes every instalment). Rent recorded in between was deleted. Reproduced on PostgreSQL (200 and the 500 recorded was gone).
+  3. Legal notices: a note saved at the same moment as a recorded delivery wrote back the old values. Reproduced on PostgreSQL: delivery date lost, status back to sent, response deadline and calendar event moved two days early.
+  4. Same unlocked read, merge and write pattern still present (lower impact or not yet reproduced): expert referrals (objection due date), judgments (appeal deadline), arbitration timetable steps and members, corporate people and filings, originals, clauses, playbook rules, library sources. Cheques and settlement were fixed earlier.
+
+### Fixed and merged (merge commit, code only)
+- #155 Never change a client update after it is sent (edit saves only while draft, 409 otherwise; publish emails the text returned by its claim). 2 new PostgreSQL tests in test/client-updates.test.ts, both fail on old main.
+- #156 Keep recorded rent when a lease's terms change at the same moment (edit locks the instalments and checks again in its transaction; a payment whose instalment was just replaced gets a clear "reload the lease" message). 2 new PostgreSQL tests in test/leases.test.ts, both fail on old main.
+- #157 Apply legal notice edits sent together one after the other (lock and read inside one transaction, as #154). New PostgreSQL test in test/notices.test.ts fails on old main.
+- Verification (CI could not run): on the combined tree, typecheck clean; full suite on PGlite 106 files, 499 passed and 9 PostgreSQL only skipped; full suite on PostgreSQL 16, 106 files, 508 of 508 passed. Main is now e2e4a19, identical to the tested tree.
+- Note for future runs: never run targeted PostgreSQL tests while a full PostgreSQL pass is using the same database (registration errors appear). Run the two full passes one after the other in the background.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here. Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- All other open items from the 2026-12-06 fourth run below still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, empty value marker, dash separators in invoice and charge text, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify every merge locally: full suite on PGlite, then on PostgreSQL 16 (start one: /usr/lib/postgresql/16/bin, initdb as postgres into /var/tmp/pgdata with user trustiq, port 5433, TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). Chain the two passes in one nohup background job (about 6 and 5 minutes).
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, a client update publish, a lease rent change, a notice delivery, plus the flows listed in earlier runs.
+3. Race sweep, continue the list in Audited item 4: expert referrals and judgments first (objection and appeal deadlines), then arbitration steps. Same fix pattern as #157.
+4. Apply Fathi's answers on the open questions once given.
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 
 ## Run 2026-12-06 (fourth run of the day, Muscat, UTC+4)
