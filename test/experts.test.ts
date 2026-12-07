@@ -98,3 +98,41 @@ describe('expert referrals', () => {
     expect((await c.get(`/api/experts/case/${k.id}`)).data.items).toEqual([])
   })
 })
+
+describe('expert referrals edited at the same moment', () => {
+  // PGlite runs one transaction at a time, so this ordering can only be forced on PostgreSQL (the CI pass).
+  it.skipIf(!process.env.TEST_DATABASE_URL)('keeps a recorded report date and its objections deadline when another edit is sent together', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { case: k } } = await c.post('/api/cases', { title: 'Accounting dispute', jurisdiction: 'oman', currency: 'OMR' })
+    const today = muscatToday()
+    const r = (await c.post(`/api/experts/case/${k.id}`, {
+      expert_name: 'Salim Al Hinai', expert_type: 'accounting', referral_date: plus(today, -20), report_due: plus(today, 10), objection_days: 15
+    })).data.referral
+    const waiting = async (count: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`)
+        if (w.n >= count) return
+        await new Promise((res) => setTimeout(res, 25))
+      }
+      throw new Error('requests did not queue')
+    }
+    // (The second edit may queue on the referral or on its calendar entries; either way both are waiting.)
+    // One lawyer records the filed report while another adds a note to the same referral.
+    let report!: Promise<any>, note!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM expert_referrals WHERE id = $1 FOR UPDATE', [r.id])
+      report = c.patch(`/api/experts/${r.id}`, { report_filed_on: plus(today, -1), report_result: 'favourable' })
+      await waiting(1)
+      note = c.patch(`/api/experts/${r.id}`, { notes: 'Client reviewed the draft report.' })
+      await waiting(2)
+    })
+    expect((await report).status).toBe(200)
+    expect((await note).status).toBe(200)
+    const after = (await c.get(`/api/experts/case/${k.id}`)).data.items.find((x: any) => x.id === r.id)
+    expect(after).toMatchObject({ report_filed_on: plus(today, -1), objection_due: plus(today, 14), notes: 'Client reviewed the draft report.' })
+    // One objections deadline on the calendar, not two.
+    const evs = await ctx.db.query(`SELECT count(*)::int AS n FROM events WHERE case_id = $1 AND title LIKE 'Objections%'`, [k.id])
+    expect(evs[0].n).toBe(1)
+    expect(Object.keys(after.event_ids)).toContain('objection')
+  })
+})

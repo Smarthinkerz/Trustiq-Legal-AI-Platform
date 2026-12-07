@@ -59,7 +59,7 @@ async function gulfToday(db: Queryable) {
   return d as string
 }
 
-async function loadReferral(db: Db, orgId: string, id: string): Promise<any> {
+async function loadReferral(db: Pick<Db, 'one'>, orgId: string, id: string): Promise<any> {
   const r = await db.one(`SELECT ${COLS}, k.reference FROM ${FROM} JOIN cases k ON k.id = x.case_id WHERE x.id = $1 AND x.org_id = $2`, [id, orgId])
   if (!r) throw notFound('Expert referral')
   return r
@@ -136,21 +136,25 @@ expertRoutes.patch('/:id', jsonBody(updateBody(fields)), async (c) => {
   const id = uuidParam(c.req.param('id'), 'Expert referral')
   const b = c.req.valid('json') as Partial<Record<keyof Fields, any>>
   const { db } = c.get('deps')
-  const cur = await loadReferral(db, org.id, id)
-  const r: any = { ...cur }
-  for (const [key, v] of Object.entries(b)) if (v !== undefined) r[key] = v
-  await checkDocument(db, org.id, cur.case_id, b.report_document_id)
-  const typed = b.objection_due !== undefined && !b.objection_days
-  r.objection_due = typed ? b.objection_due : b.objection_days !== undefined || b.report_filed_on !== undefined ? objectionDue(r, false) : cur.objection_due
-  if (r.fee_amount == null) r.currency = null
-  else r.currency = r.currency ?? (await db.one('SELECT currency FROM cases WHERE id = $1', [cur.case_id]))!.currency
-  validate(r)
-  const before = stage(cur)
-  await db.tx(async (q) => {
+  // Lock the referral before reading it, so two edits at once apply one after the other: a report date and
+  // the objections deadline it sets are not undone by another edit, and its calendar entries are made once.
+  const cur = await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM expert_referrals WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const cur = await loadReferral(q, org.id, id)
+    const r: any = { ...cur }
+    for (const [key, v] of Object.entries(b)) if (v !== undefined) r[key] = v
+    await checkDocument(q, org.id, cur.case_id, b.report_document_id)
+    const typed = b.objection_due !== undefined && !b.objection_days
+    r.objection_due = typed ? b.objection_due : b.objection_days !== undefined || b.report_filed_on !== undefined ? objectionDue(r, false) : cur.objection_due
+    if (r.fee_amount == null) r.currency = null
+    else r.currency = r.currency ?? (await q.one('SELECT currency FROM cases WHERE id = $1', [cur.case_id]))!.currency
+    validate(r)
+    const before = stage(cur)
     r.event_ids = await syncExpertEvents(q, { orgId: org.id, userId: user.id, reference: cur.reference, r })
     await save(q, id, org.id, r)
     const after = stage(r)
     if (after !== before) await caseActivity(q, org.id, cur.case_id, user.id, 'expert', `Expert referral${r.expert_name ? ` (${r.expert_name})` : ''}: ${before} → ${after}`)
+    return cur
   })
   await audit(c, 'expert.updated', 'case', cur.case_id, { referral: id })
   return c.json({ referral: present(await loadReferral(db, org.id, id), await gulfToday(db)) })
