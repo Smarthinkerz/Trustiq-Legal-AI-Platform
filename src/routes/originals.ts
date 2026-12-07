@@ -111,15 +111,20 @@ originalRoutes.patch('/:id', jsonBody(updateBody({ ...itemShape, case_id: optUui
   const id = uuidParam(c.req.param('id'), 'Original')
   const b = c.req.valid('json') as Record<string, any>
   const { db } = c.get('deps')
-  const cur = await loadOriginal(db, org.id, id)
-  if (b.case_id !== undefined) await checkCase(db, org.id, cur.client_id, b.case_id)
-  const m: any = { ...cur }
-  for (const [k, v] of Object.entries(b)) if (v !== undefined) m[k] = v
-  m.currency = m.amount == null ? null : m.currency ?? 'OMR'
-  await db.query(
-    `UPDATE client_originals SET kind = $3, description = $4, reference_no = $5, amount = $6, currency = $7, copies = $8, notes = $9,
-            case_id = $10, location = $11, received_from = $12, updated_at = now() WHERE id = $1 AND org_id = $2`,
-    [id, org.id, m.kind, m.description, m.reference_no, m.amount, m.currency, m.copies, m.notes, m.case_id, m.location, m.received_from])
+  // Lock the original before reading it, so an edit sent while it is moved or lodged applies after the move:
+  // the old location is never written back over where the original is now kept.
+  await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM client_originals WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const cur = await loadOriginal(q, org.id, id)
+    if (b.case_id !== undefined) await checkCase(q, org.id, cur.client_id, b.case_id)
+    const m: any = { ...cur }
+    for (const [k, v] of Object.entries(b)) if (v !== undefined) m[k] = v
+    m.currency = m.amount == null ? null : m.currency ?? 'OMR'
+    await q.query(
+      `UPDATE client_originals SET kind = $3, description = $4, reference_no = $5, amount = $6, currency = $7, copies = $8, notes = $9,
+              case_id = $10, location = $11, received_from = $12, updated_at = now() WHERE id = $1 AND org_id = $2`,
+      [id, org.id, m.kind, m.description, m.reference_no, m.amount, m.currency, m.copies, m.notes, m.case_id, m.location, m.received_from])
+  })
   return c.json({ original: (await withMovements(db, [await loadOriginal(db, org.id, id)]))[0] })
 })
 
