@@ -2,7 +2,50 @@
 
 ## Run 2026-12-07 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-07 11:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-07 12:10 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (latest runs end with no job started). Verified locally instead.
+- Baseline on main e2e4a19: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps). No lint script in the repo.
+- Race sweep (next step 3), edits that read a row, merge the body and write every field back with no lock:
+  1. Expert referrals: a filed report date and a note saved together; the note wrote the old values back, so the report date and the objections deadline were lost. Reproduced on PostgreSQL.
+  2. Judgments: an appeal deadline and an enforcement file number saved together; the appeal deadline was written back as empty while its calendar entry stayed. Reproduced on PostgreSQL. The same stale write could undo an enforcement status set to collected by a payment recorded at the same moment.
+  3. Arbitration timetable: a step marked done and a note saved together; the step was open again and its calendar entry reopened. Reproduced on PostgreSQL. Tribunal member edits had the same pattern.
+  4. Company filings: an edit sent at the same moment as "mark done" took the locks in the opposite order and failed with a 500 (reproduced on PostgreSQL), or reopened the calendar entry of a filing already done. Register person edits had the same pattern.
+  5. Still unlocked (next run): originals register edit (a stale edit can write back the old location after a custody move), clauses, playbook rules, library sources (low impact).
+
+### Fixed and merged (merge commit, code only)
+- #158 Apply expert referral edits sent together one after the other. New PostgreSQL test in test/experts.test.ts.
+- #159 Apply judgment edits sent together one after the other. New PostgreSQL test in test/judgments.test.ts.
+- #160 Apply arbitration timetable and tribunal edits one after the other. New PostgreSQL test in test/arbitration.test.ts.
+- #161 Lock company filing and register edits before reading them. New PostgreSQL test in test/corporate.test.ts.
+- Each new test fails on old main and passed 3 runs in a row with its fix.
+- Verification (CI could not run), full suite on each combined tree before merging:
+  - #158 + #159: PGlite 106 files, 499 passed, 11 PostgreSQL only skipped; PostgreSQL 16, 510 of 510 passed.
+  - + #160: PGlite 499 passed, 12 skipped; PostgreSQL 16, 511 of 511 passed.
+  - + #161: PGlite 499 passed, 13 skipped; PostgreSQL 16, 512 of 512 passed. Main is now 0f3df8c, identical to the tested tree.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here. Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19). Decide whether to restore Railway or move hosting. Not touched.
+- All other open items from the 2026-12-06 fourth run below still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, empty value marker, dash separators in invoice and charge text, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify every merge locally: full suite on PGlite, then on PostgreSQL 16 (initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start on port 5433 with its server log somewhere other than the test logs, createdb trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). Chain the two passes in one nohup background job (about 6 and 5 minutes).
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, an expert report date, a judgment appeal deadline, an arbitration step marked done, a company filing marked done, plus the flows listed in earlier runs.
+3. Race sweep, finish: originals register edit first (custody location), then clauses, playbook rules and library sources. Same fix pattern. In tests, wait for any lock wait in the test database (a request may queue on the calendar entry rather than the row).
+4. Apply Fathi's answers on the open questions once given.
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
+
 
 ## Run 2026-12-07 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-07 05:22 Muscat
