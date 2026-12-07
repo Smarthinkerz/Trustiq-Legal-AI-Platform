@@ -110,23 +110,30 @@ chequeRoutes.patch('/:id', jsonBody(updateBody(fields)), async (c) => {
   const id = uuidParam(c.req.param('id'), 'Cheque')
   const b = c.req.valid('json') as Partial<Fields>
   const { db } = c.get('deps')
-  const cur = await loadCheque(db, org.id, id)
-  const r: any = { ...cur }
-  for (const [k, v] of Object.entries(b)) if (v !== undefined) r[k] = v
-  if (!r.currency) r.currency = cur.currency
-  validate(r)
-  if (r.amount < cur.recovered) throw badRequest('The amount is less than what has already been recovered.')
-  await checkOriginal(db, org.id, cur.case_id, b.original_id !== undefined ? r.original_id : null)
-  // The recovered check is repeated in the update, so a recovery recorded meanwhile cannot end up above the new amount.
-  const saved = await db.query(
-    `UPDATE case_cheques SET drawer = $3, drawer_id_number = $4, bank = $5, cheque_no = $6, account_no = $7, amount = $8, currency = $9, cheque_date = $10,
-       presented_on = $11, returned_on = $12, return_reason = $13, complaint_on = $14, complaint_ref = $15, written_off = $16, original_id = $17, notes = $18, updated_at = now()
-     WHERE id = $1 AND org_id = $2 AND recovered <= $8 + 0.0005 RETURNING id`,
-    [id, org.id, r.drawer, r.drawer_id_number, r.bank, r.cheque_no, r.account_no, r.amount, r.currency, r.cheque_date, r.presented_on, r.returned_on,
-      r.return_reason, r.complaint_on, r.complaint_ref, r.written_off, r.original_id, r.notes])
-  if (!saved.length) throw conflict('The amount is less than what has already been recovered.')
-  const before = status(cur), after = status(r)
-  if (before !== after) await caseActivity(db, org.id, cur.case_id, user.id, 'cheque', `Cheque no. ${r.cheque_no}: ${before.replace('_', ' ')} → ${after.replace('_', ' ')}`)
+  const seen = await loadCheque(db, org.id, id)
+  if (b.amount !== undefined && b.amount < seen.recovered) throw badRequest('The amount is less than what has already been recovered.')
+  // Lock the cheque before reading it, so two edits sent together apply one after the other: a return or
+  // complaint date saved at the same moment as another change is not written back as empty.
+  const cur = await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM case_cheques WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const cur = await loadCheque(q, org.id, id)
+    const r: any = { ...cur }
+    for (const [k, v] of Object.entries(b)) if (v !== undefined) r[k] = v
+    if (!r.currency) r.currency = cur.currency
+    validate(r)
+    // A recovery recorded meanwhile may now be above the new amount.
+    if (r.amount < cur.recovered - 0.0005) throw conflict('The amount is less than what has already been recovered.')
+    await checkOriginal(q, org.id, cur.case_id, b.original_id !== undefined ? r.original_id : null)
+    await q.query(
+      `UPDATE case_cheques SET drawer = $3, drawer_id_number = $4, bank = $5, cheque_no = $6, account_no = $7, amount = $8, currency = $9, cheque_date = $10,
+         presented_on = $11, returned_on = $12, return_reason = $13, complaint_on = $14, complaint_ref = $15, written_off = $16, original_id = $17, notes = $18, updated_at = now()
+       WHERE id = $1 AND org_id = $2`,
+      [id, org.id, r.drawer, r.drawer_id_number, r.bank, r.cheque_no, r.account_no, r.amount, r.currency, r.cheque_date, r.presented_on, r.returned_on,
+        r.return_reason, r.complaint_on, r.complaint_ref, r.written_off, r.original_id, r.notes])
+    const before = status(cur), after = status(r)
+    if (before !== after) await caseActivity(q, org.id, cur.case_id, user.id, 'cheque', `Cheque no. ${r.cheque_no}: ${before.replace('_', ' ')} → ${after.replace('_', ' ')}`)
+    return cur
+  })
   await audit(c, 'cheque.updated', 'case', cur.case_id, { cheque: id })
   return c.json({ cheque: present(await loadCheque(db, org.id, id)) })
 })

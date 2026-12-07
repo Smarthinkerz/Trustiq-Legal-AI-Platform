@@ -105,7 +105,7 @@ describe('returned cheques', () => {
     // Hold the cheque row so a recovery of 500 queues first, then an edit to 600 that has already read 200 recovered.
     const waiting = async (n: number) => {
       for (let i = 0; i < 200; i++) {
-        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE 'UPDATE case_cheques%'`)
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%case_cheques%'`)
         if (w.n >= n) return
         await new Promise((r) => setTimeout(r, 25))
       }
@@ -123,6 +123,34 @@ describe('returned cheques', () => {
     expect((await edit).status).toBe(409)
     const [row] = (await ctx.db.query(`SELECT amount::float8 AS amount, recovered::float8 AS recovered FROM case_cheques WHERE id = $1`, [q.id])) as any[]
     expect(row).toEqual({ amount: 1000, recovered: 700 })
+  })
+
+  it.skipIf(!process.env.TEST_DATABASE_URL)('keeps a complaint date when another edit to the cheque is sent together', async () => {
+    const { c: owner } = await registered(ctx.app)
+    const cl = (await owner.post('/api/clients', { kind: 'company', name: 'Sohar Supplies LLC' })).data.client
+    const k = (await owner.post('/api/cases', { title: 'Recovery from Coastal Works', jurisdiction: 'oman', client_id: cl.id })).data.case
+    const q = (await owner.post(`/api/cheques/case/${k.id}`, { drawer: 'Coastal Works LLC', bank: 'Bank Muscat', amount: '800', cheque_date: gulfDay(-30), cheque_no: '000777', returned_on: gulfDay(-10), return_reason: 'insufficient_funds' })).data.cheque
+    const waiting = async (n: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%case_cheques%'`)
+        if (w.n >= n) return
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      throw new Error('requests did not queue')
+    }
+    // One lawyer records the police complaint while another adds a note to the same cheque.
+    let complaint!: Promise<any>, note!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT id FROM case_cheques WHERE id = $1 FOR UPDATE', [q.id])
+      complaint = owner.patch(`/api/cheques/${q.id}`, { complaint_on: gulfDay(-5), complaint_ref: 'ROP 2291' })
+      await waiting(1)
+      note = owner.patch(`/api/cheques/${q.id}`, { notes: 'Drawer promised to pay next week.' })
+      await waiting(2)
+    })
+    expect((await complaint).status).toBe(200)
+    expect((await note).status).toBe(200)
+    expect(await ctx.db.one(`SELECT to_char(complaint_on, 'YYYY-MM-DD') AS complaint_on, complaint_ref, notes FROM case_cheques WHERE id = $1`, [q.id]))
+      .toEqual({ complaint_on: gulfDay(-5), complaint_ref: 'ROP 2291', notes: 'Drawer promised to pay next week.' })
   })
 
   it('prints a bilingual demand letter with the unpaid total', async () => {
