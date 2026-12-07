@@ -136,3 +136,36 @@ describe('arbitration', () => {
     expect(await ctx.db.one('SELECT 1 FROM events WHERE id = $1', [deposit.event_id])).toBeTruthy()
   })
 })
+
+describe('arbitration timetable edited at the same moment', () => {
+  // PGlite runs one transaction at a time, so this ordering can only be forced on PostgreSQL (the CI pass).
+  it.skipIf(!process.env.TEST_DATABASE_URL)('keeps a step marked done when another edit is sent together', async () => {
+    const { c } = await registered(ctx.app)
+    const k = (await c.post('/api/cases', { title: 'Joint venture dispute', jurisdiction: 'oman', practice_area: 'arbitration' })).data.case
+    expect((await c.put(`/api/arbitration/case/${k.id}`, { institution: 'ocac', commenced_on: gulfDay(-30) })).status).toBeLessThan(300)
+    const [step] = (await c.post(`/api/arbitration/case/${k.id}/steps`, { steps: [{ title: 'Statement of Claim', party: 'us', due_on: gulfDay(3) }] })).data.steps
+    const waiting = async (count: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`)
+        if (w.n >= count) return
+        await new Promise((res) => setTimeout(res, 25))
+      }
+      throw new Error('requests did not queue')
+    }
+    // One lawyer marks the step filed while another adds a note to it.
+    let done!: Promise<any>, note!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM arbitration_steps WHERE id = $1 FOR UPDATE', [step.id])
+      done = c.patch(`/api/arbitration/steps/${step.id}`, { done_on: gulfDay(0) })
+      await waiting(1)
+      note = c.patch(`/api/arbitration/steps/${step.id}`, { notes: 'Filed through the OCAC portal.' })
+      await waiting(2)
+    })
+    expect((await done).status).toBe(200)
+    expect((await note).status).toBe(200)
+    const after = (await c.get(`/api/arbitration/case/${k.id}`)).data.steps.find((s: any) => s.id === step.id)
+    expect(after).toMatchObject({ done_on: gulfDay(0), notes: 'Filed through the OCAC portal.' })
+    const ev = await ctx.db.one('SELECT completed_at FROM events WHERE id = $1', [after.event_id])
+    expect(ev!.completed_at).not.toBeNull()
+  })
+})

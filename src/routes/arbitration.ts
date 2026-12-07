@@ -172,13 +172,17 @@ arbitrationRoutes.patch('/members/:id', jsonBody(updateBody(memberShape)), async
   const id = uuidParam(c.req.param('id'), 'Tribunal member')
   const b = c.req.valid('json') as Record<string, unknown>
   const { db } = c.get('deps')
-  const [cur] = await db.query(`SELECT ${MEMBER_COLS} FROM arbitration_members WHERE id = $1 AND org_id = $2`, [id, org.id])
-  if (!cur) throw notFound('Tribunal member')
-  const r: any = { ...cur }
-  for (const [k, v] of Object.entries(b)) if (v !== undefined) r[k] = v
-  const [m] = await db.query(
-    `UPDATE arbitration_members SET name = $3, role = $4, nominated_by = $5, appointed_on = $6, contact = $7, notes = $8 WHERE id = $1 AND org_id = $2 RETURNING ${MEMBER_COLS}`,
-    [id, org.id, r.name, r.role, r.nominated_by, r.appointed_on, r.contact, r.notes])
+  // Lock the member before reading it, so two edits at once apply one after the other.
+  const { cur, m } = await db.tx(async (q) => {
+    const [cur] = await q.query(`SELECT ${MEMBER_COLS} FROM arbitration_members WHERE id = $1 AND org_id = $2 FOR UPDATE`, [id, org.id])
+    if (!cur) throw notFound('Tribunal member')
+    const r: any = { ...cur }
+    for (const [k, v] of Object.entries(b)) if (v !== undefined) r[k] = v
+    const [m] = await q.query(
+      `UPDATE arbitration_members SET name = $3, role = $4, nominated_by = $5, appointed_on = $6, contact = $7, notes = $8 WHERE id = $1 AND org_id = $2 RETURNING ${MEMBER_COLS}`,
+      [id, org.id, r.name, r.role, r.nominated_by, r.appointed_on, r.contact, r.notes])
+    return { cur, m }
+  })
   await audit(c, 'arbitration.member_updated', 'case', cur.case_id, { member: id })
   return c.json({ member: m })
 })
@@ -235,16 +239,20 @@ arbitrationRoutes.patch('/steps/:id', jsonBody(updateBody(stepShape)), async (c)
   const id = uuidParam(c.req.param('id'), 'Step')
   const b = c.req.valid('json') as Record<string, unknown>
   const { db } = c.get('deps')
-  const cur = await loadStep(db, org.id, id)
-  const r: any = { ...cur }
-  for (const [k, v] of Object.entries(b)) if (v !== undefined) r[k] = v
-  if (r.amount == null) r.currency = null
-  await db.tx(async (q) => {
+  // Lock the step before reading it, so two edits at once apply one after the other: a step marked done is
+  // not reopened (and its calendar entry not moved back) by another edit sent at the same moment.
+  const cur = await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM arbitration_steps WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const cur = await loadStep(q, org.id, id)
+    const r: any = { ...cur }
+    for (const [k, v] of Object.entries(b)) if (v !== undefined) r[k] = v
+    if (r.amount == null) r.currency = null
     const eventId = await syncStepEvent(q, { orgId: org.id, userId: user.id, reference: cur.reference, step: r })
     await q.query(
       `UPDATE arbitration_steps SET kind = $3, title = $4, party = $5, due_on = $6, done_on = $7, amount = $8, currency = $9, notes = $10, event_id = $11, updated_at = now()
         WHERE id = $1 AND org_id = $2`, [id, org.id, r.kind, r.title, r.party, r.due_on, r.done_on, r.amount, r.currency, r.notes, eventId])
     if (r.due_on !== cur.due_on && !r.done_on) await caseActivity(q, org.id, cur.case_id, user.id, 'arbitration', `Timetable changed: "${r.title}" moved from ${cur.due_on} to ${r.due_on}`)
+    return cur
   })
   await audit(c, 'arbitration.step_updated', 'case', cur.case_id, { step: id })
   return c.json({ step: await loadStep(db, org.id, id) })
