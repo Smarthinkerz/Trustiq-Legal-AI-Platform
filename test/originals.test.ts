@@ -123,3 +123,34 @@ describe('originals register', () => {
     expect((await a.c.del(`/api/originals/${x.id}`)).status).toBe(200)
   })
 })
+
+describe('originals edited while they are moved', () => {
+  // PGlite runs one transaction at a time, so this ordering can only be forced on PostgreSQL.
+  it.skipIf(!process.env.TEST_DATABASE_URL)('keeps the new location when an edit is sent at the same moment as a move', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { client } } = await c.post('/api/clients', { name: 'Harbor Logistics LLC' })
+    const { data: { items: [orig] } } = await c.post('/api/originals', { client_id: client.id, received_on: '2026-10-01', location: 'Safe A', items: [{ kind: 'contract', description: 'Original charter party' }] })
+    const waiting = async (count: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%client_originals%'`)
+        if (w.n >= count) return
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      throw new Error('requests did not queue')
+    }
+    // One lawyer moves the original to another safe while another adds a note to it.
+    let moved!: Promise<any>, note!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM client_originals WHERE id = $1 FOR UPDATE', [orig.id])
+      moved = c.post(`/api/originals/${orig.id}/move`, { action: 'moved', on_date: '2026-10-02', location: 'Safe B' })
+      await waiting(1)
+      note = c.patch(`/api/originals/${orig.id}`, { notes: 'Client asked for a certified copy.' })
+      await waiting(2)
+    })
+    expect((await moved).status).toBe(200)
+    expect((await note).status).toBe(200)
+    const after = (await c.get(`/api/originals?client_id=${client.id}`)).data.items[0]
+    expect(after).toMatchObject({ location: 'Safe B', notes: 'Client asked for a certified copy.' })
+    expect(after.movements.map((m: any) => m.action)).toEqual(['received', 'moved'])
+  })
+})
