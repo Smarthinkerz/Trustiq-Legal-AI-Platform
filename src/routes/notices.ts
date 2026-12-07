@@ -70,7 +70,7 @@ export function nextStatus(cur: string, n: { delivered_on: string | null; respon
   return cur
 }
 
-async function loadNotice(db: Db, orgId: string, id: string): Promise<any> {
+async function loadNotice(db: Pick<Db, 'one'>, orgId: string, id: string): Promise<any> {
   const n = await db.one(`SELECT ${COLS}, k.reference FROM ${FROM} JOIN cases k ON k.id = n.case_id WHERE n.id = $1 AND n.org_id = $2`, [id, orgId])
   if (!n) throw notFound('Notice')
   return n
@@ -163,18 +163,21 @@ noticeRoutes.patch('/:id', jsonBody(updateBody(fields)), async (c) => {
   const id = uuidParam(c.req.param('id'), 'Notice')
   const b = c.req.valid('json') as Partial<Record<keyof typeof fields, any>>
   const { db } = c.get('deps')
-  const cur = await loadNotice(db, org.id, id)
-  const m: any = { ...cur }
-  for (const [k, v] of Object.entries(b)) if (v !== undefined) m[k] = v
-  await checkDocument(db, org.id, cur.case_id, b.document_id)
-  // A changed period or delivery recomputes the deadline; a date typed in wins.
-  const recompute = b.response_days !== undefined || b.delivered_on !== undefined || b.notice_date !== undefined
-  m.response_due = b.response_due !== undefined && !b.response_days ? b.response_due : recompute ? responseDue(m, false) : cur.response_due
-  m.status = b.status ?? nextStatus(cur.status, { delivered_on: b.delivered_on !== undefined ? m.delivered_on : null, response_on: b.response_on !== undefined ? m.response_on : null })
-  if (m.amount == null) m.currency = null
-  else m.currency = m.currency ?? (await db.one('SELECT currency FROM cases WHERE id = $1', [cur.case_id]))!.currency
-  checkDates(m)
-  await db.tx(async (q) => {
+  // Lock the notice before reading it, so two edits at once apply one after the other: a delivery date
+  // and the response deadline it sets are not undone by another edit sent at the same moment.
+  const { cur, m } = await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM legal_notices WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const cur = await loadNotice(q, org.id, id)
+    const m: any = { ...cur }
+    for (const [k, v] of Object.entries(b)) if (v !== undefined) m[k] = v
+    await checkDocument(q, org.id, cur.case_id, b.document_id)
+    // A changed period or delivery recomputes the deadline; a date typed in wins.
+    const recompute = b.response_days !== undefined || b.delivered_on !== undefined || b.notice_date !== undefined
+    m.response_due = b.response_due !== undefined && !b.response_days ? b.response_due : recompute ? responseDue(m, false) : cur.response_due
+    m.status = b.status ?? nextStatus(cur.status, { delivered_on: b.delivered_on !== undefined ? m.delivered_on : null, response_on: b.response_on !== undefined ? m.response_on : null })
+    if (m.amount == null) m.currency = null
+    else m.currency = m.currency ?? (await q.one('SELECT currency FROM cases WHERE id = $1', [cur.case_id]))!.currency
+    checkDates(m)
     await q.query(
       `UPDATE legal_notices SET direction = $3, party = $4, subject = $5, method = $6, reference_no = $7, notice_date = $8, delivered_on = $9, response_days = $10,
               response_due = $11, status = $12, response_on = $13, response_summary = $14, amount = $15, currency = $16, document_id = $17, notes = $18, updated_at = now()
@@ -183,6 +186,7 @@ noticeRoutes.patch('/:id', jsonBody(updateBody(fields)), async (c) => {
         m.response_on, m.response_summary, m.amount, m.currency, m.document_id, m.notes])
     await syncDeadline(q, { orgId: org.id, userId: user.id, reference: cur.reference, n: m })
     if (m.status !== cur.status) await caseActivity(q, org.id, cur.case_id, user.id, 'notice', `Notice to/from ${m.party}: ${cur.status} → ${m.status}`)
+    return { cur, m }
   })
   await audit(c, 'notice.updated', 'case', cur.case_id, { notice: id, status: m.status })
   return c.json({ notice: await loadNotice(db, org.id, id) })

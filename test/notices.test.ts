@@ -86,3 +86,39 @@ describe('legal notices', () => {
     expect((await c.get(`/api/notices/case/${k.id}`)).data.items).toHaveLength(1)
   })
 })
+
+describe('legal notices edited at the same moment', () => {
+  // PGlite runs one transaction at a time, so this ordering can only be forced on PostgreSQL (the CI pass).
+  it.skipIf(!process.env.TEST_DATABASE_URL)('keeps a recorded delivery when another edit is sent together', async () => {
+    const { c } = await registered(ctx.app)
+    const { data: { case: k } } = await c.post('/api/cases', { title: 'Lease termination notice', jurisdiction: 'oman', currency: 'OMR' })
+    const today = muscatToday()
+    const n = (await c.post(`/api/notices/case/${k.id}`, {
+      direction: 'outgoing', party: 'Muscat Retail LLC', subject: 'Notice to vacate', method: 'notary', notice_date: plus(today, -3), response_days: 15
+    })).data.notice
+    expect(n).toMatchObject({ status: 'sent', response_due: plus(today, 12) })
+    const waiting = async (count: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%legal_notices%'`)
+        if (w.n >= count) return
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      throw new Error('requests did not queue')
+    }
+    // One lawyer records delivery while another adds a note to the same notice.
+    let delivery!: Promise<any>, note!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM legal_notices WHERE id = $1 FOR UPDATE', [n.id])
+      delivery = c.patch(`/api/notices/${n.id}`, { delivered_on: plus(today, -1) })
+      await waiting(1)
+      note = c.patch(`/api/notices/${n.id}`, { notes: 'Served by the notary in person.' })
+      await waiting(2)
+    })
+    expect((await delivery).status).toBe(200)
+    expect((await note).status).toBe(200)
+    const after = (await c.get(`/api/notices/case/${k.id}`)).data.items.find((x: any) => x.id === n.id)
+    expect(after).toMatchObject({ status: 'delivered', delivered_on: plus(today, -1), response_due: plus(today, 14), notes: 'Served by the notary in person.' })
+    const ev = await ctx.db.one(`SELECT to_char(starts_at AT TIME ZONE 'Asia/Muscat', 'YYYY-MM-DD') AS day FROM events WHERE id = $1`, [n.deadline_event_id])
+    expect(ev!.day).toBe(plus(today, 14))
+  })
+})
