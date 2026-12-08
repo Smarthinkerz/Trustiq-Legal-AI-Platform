@@ -101,7 +101,8 @@ export async function leadConflicts(db: Queryable, orgId: string, lead: Pick<Lea
 }
 
 // Analyses one lead and stores the result. Returns false when AI is not available (or the plan's allowance is used up);
-// the conflict check on the enquirer's own details still runs.
+// the conflict check on the enquirer's own details still runs. When the AI call fails, the conflict check is
+// saved first and the error is then passed on.
 export async function runLeadIntake(deps: Pick<Deps, 'db' | 'ai' | 'log'>, orgId: string, leadId: string, userId: string | null, opts: { enforceQuota?: boolean } = {}) {
   const { db, ai } = deps
   const [lead] = await db.query<LeadRow & { message: string | null }>('SELECT * FROM leads WHERE id = $1 AND org_id = $2', [leadId, orgId])
@@ -109,6 +110,7 @@ export async function runLeadIntake(deps: Pick<Deps, 'db' | 'ai' | 'log'>, orgId
   const [org] = await db.query<Org>('SELECT * FROM organizations WHERE id = $1', [orgId])
   let intake: (Intake & { unverified_parties?: string[]; amount_unverified?: boolean }) | null = null
   let model: string | null = null
+  let failure: unknown = null
   if (ai.configured && lead.message?.trim()) {
     let allowed = true
     try { await assertCanUseAi(db, org, false) } catch (err) {
@@ -116,31 +118,41 @@ export async function runLeadIntake(deps: Pick<Deps, 'db' | 'ai' | 'log'>, orgId
       allowed = false
     }
     if (allowed) {
-      const result = await ai.complete({ messages: intakeMessages(lead, { jurisdiction: org.default_jurisdiction }), json: true, maxTokens: 1500, temperature: 0.1 })
-      const parsed = normalizeIntake(parseJsonObject(result.text))
-      // Names the enquiry does not contain (often a translation or a guess) are still searched in the
-      // conflict check, which is the safe side, but are labelled for the lawyer.
-      const msg = lead.message ?? ''
-      const unverified_parties = [...parsed.opposing_parties, ...parsed.other_parties].filter((n) => !appearsIn(n, msg))
-      const amount_unverified = !!parsed.amount && unsupportedNumbers(parsed.amount, numbersIn(msg)).length > 0
-      intake = { ...parsed, unverified_parties, amount_unverified }
-      model = result.model
-      await recordAiUsage(db, orgId, userId, 'lead_intake', result)
-      if (userId) {
-        await logAiUse(db, { orgId, userId, feature: 'lead_intake', model, prompt: `Enquiry: ${msg.slice(0, 900)}`, output: JSON.stringify(intake),
-          verification: { status: unverified_parties.length || amount_unverified ? 'passed_with_warnings' : 'passed', errors: 0, warnings: unverified_parties.length + (amount_unverified ? 1 : 0),
-            checks: [...unverified_parties.map((n) => ({ kind: 'quote' as const, severity: 'warning' as const, ok: false, code: 'name_not_in_enquiry', detail: `"${n}" is not written in the enquiry.` })),
-              ...(amount_unverified ? [{ kind: 'figure' as const, severity: 'warning' as const, ok: false, code: 'amount_not_in_enquiry', detail: `The amount "${parsed.amount}" is not in the enquiry.` }] : [])] } })
-          .catch((err) => deps.log.warn('lead intake log failed', { err }))
+      try {
+        const result = await ai.complete({ messages: intakeMessages(lead, { jurisdiction: org.default_jurisdiction }), json: true, maxTokens: 1500, temperature: 0.1 })
+        // The call is counted even when its reply turns out to be unreadable.
+        await recordAiUsage(db, orgId, userId, 'lead_intake', result)
+        const parsed = normalizeIntake(parseJsonObject(result.text))
+        // Names the enquiry does not contain (often a translation or a guess) are still searched in the
+        // conflict check, which is the safe side, but are labelled for the lawyer.
+        const msg = lead.message ?? ''
+        const unverified_parties = [...parsed.opposing_parties, ...parsed.other_parties].filter((n) => !appearsIn(n, msg))
+        const amount_unverified = !!parsed.amount && unsupportedNumbers(parsed.amount, numbersIn(msg)).length > 0
+        intake = { ...parsed, unverified_parties, amount_unverified }
+        model = result.model
+        if (userId) {
+          await logAiUse(db, { orgId, userId, feature: 'lead_intake', model, prompt: `Enquiry: ${msg.slice(0, 900)}`, output: JSON.stringify(intake),
+            verification: { status: unverified_parties.length || amount_unverified ? 'passed_with_warnings' : 'passed', errors: 0, warnings: unverified_parties.length + (amount_unverified ? 1 : 0),
+              checks: [...unverified_parties.map((n) => ({ kind: 'quote' as const, severity: 'warning' as const, ok: false, code: 'name_not_in_enquiry', detail: `"${n}" is not written in the enquiry.` })),
+                ...(amount_unverified ? [{ kind: 'figure' as const, severity: 'warning' as const, ok: false, code: 'amount_not_in_enquiry', detail: `The amount "${parsed.amount}" is not in the enquiry.` }] : [])] } })
+            .catch((err) => deps.log.warn('lead intake log failed', { err }))
+        }
+      } catch (err) {
+        // A busy AI service or an unreadable reply must not skip the conflict check below.
+        failure = err
+        intake = null
       }
     }
   }
-  const conflicts = await leadConflicts(db, orgId, lead, intake?.opposing_parties ?? [])
+  // Without a new analysis, keep checking the parties found by the last successful one.
+  const earlier = (lead as { intake?: Intake | null }).intake?.opposing_parties
+  const conflicts = await leadConflicts(db, orgId, lead, intake?.opposing_parties ?? (Array.isArray(earlier) ? earlier : []))
   await db.query(
     `UPDATE leads SET intake = COALESCE($3, intake), intake_model = COALESCE($4, intake_model), intake_at = CASE WHEN $3::jsonb IS NULL THEN intake_at ELSE now() END,
             urgency = COALESCE($5, urgency), practice_area = COALESCE(practice_area, $6), conflicts = $7, updated_at = now()
       WHERE id = $1 AND org_id = $2`,
     [leadId, orgId, intake ? JSON.stringify(intake) : null, model, intake?.urgency ?? null, intake?.practice_area ?? null, JSON.stringify(conflicts)])
+  if (failure) throw failure
   return !!intake
 }
 
