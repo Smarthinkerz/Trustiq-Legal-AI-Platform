@@ -2,7 +2,44 @@
 
 ## Run 2026-12-08 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-08 05:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-08 05:41 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (latest run on main: job "test" with 0 steps). Verified locally instead.
+- Baseline on main c0e30fb (same tree verified at the end of the last run): npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps). No lint script in the repo.
+- Race sweep, remaining POST action routes (next step 3):
+  1. Resolutions: an edit sent while a resolution was being signed rewrote the wording of the signed resolution; a signature was checked for [●] gaps against wording replaced at the same moment; a lawyer deleting a draft as it was signed removed the signed resolution. Reproduced on PostgreSQL. Fixed (#166).
+  2. Document request reminder: two clicks at once emailed the client twice. Reproduced on PGlite. Fixed (#167).
+  3. Safe: engagement letter creation (writes only the fee fields sent), arbitration timetable import (inserts only), document request review and cancel (guarded updates), portal message and signing link (insert or new token only). Signature reminders have no rate limit by design (they return fresh links).
+  4. Website blog post edits: writes only the fields sent; two edits at once could still clear both titles or publish an emptied body. Low impact, not changed.
+  5. Race sweep is now complete for PATCH and POST action routes.
+
+### Fixed and merged (merge commit, code only)
+- #166 Lock a resolution before an edit or signature reads it (edit and sign lock the row and read it in one transaction; a lawyer delete only removes an unsigned resolution). Two new PostgreSQL tests in test/resolutions.test.ts.
+- #167 Send one document request reminder when two clicks arrive together (the reminder time is claimed with a guarded update before emailing). New test in test/document-requests.test.ts.
+- Each new test fails on old main and passed 3 runs in a row with its fix.
+- Verification (CI could not run), on the combined tree in the /var/tmp/verify worktree: typecheck clean; PGlite 106 files, 501 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 106 files, 519 of 519 passed. Main is now 27884e9, tree identical to the tested tree.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (the proxy cannot connect to either host). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- All other open items from the 2026-12-06 fourth run below still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, empty value marker, dash separators in invoice and charge text, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify every merge locally in a separate worktree (/var/tmp/verify, node_modules linked): full suite on PGlite, then PostgreSQL 16 (initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start on port 5433 with its log in /var/tmp/pg.log, createdb trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). Chain both in one nohup job (about 7 and 5.5 minutes). Targeted PostgreSQL tests can run alongside on a second database (createdb trustiq_t2).
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, a resolution edit and signature, a document request reminder, plus the flows listed in earlier runs.
+3. Race sweep is complete. Next audit theme: double submit on create routes that send email or notify (website contact form, enquiry follow ups) only where Fathi has answered the double submit questions; otherwise review error handling for AI routes (timeouts, provider errors return a clear message, no partial saves).
+4. Apply Fathi's answers on the open questions once given.
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-07 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-12-07 23:21 Muscat
