@@ -2,7 +2,45 @@
 
 ## Run 2026-12-08 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-08 11:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-08 12:20 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (runs on main end in failure with no job started). Verified locally instead.
+- Baseline on main 27884e9: npm ci, typecheck clean, npm audit 0 (production deps). No lint script in the repo.
+- New audit theme (next step 3): error handling on AI routes (timeouts, provider errors, partial saves).
+  1. AI client: the timeout was cleared as soon as response headers arrived, so a provider that stalled the body held the request open with no limit. A 200 reply that was not JSON (for example a proxy error page) became a generic 500. Fixed (#168).
+  2. Power of attorney, judgment and notice readers: every error, including a busy or timed out AI service, was shown as "The AI could not read this document. Please type the details." Fixed (#169).
+  3. AI chat: a new chat created its conversation before calling the AI, so a failed call left an empty conversation in the lawyer's list. Fixed (#170).
+  4. Safe: every other AI route wraps only the JSON parse in its 502 message, and lets service errors through; lead intake re-run already passes service errors through; no other AI route writes to the database before the AI call (scripted scan).
+  5. Noted, not changed: when a chat answer fails the citation check and the regeneration call then fails, the tokens of the first call are not counted in AI usage (small undercount).
+
+### Fixed and merged (merge commit, code only)
+- #168 Time out AI replies that stall after the headers arrive. Two new tests in test/ai-and-plans.test.ts.
+- #169 Keep the AI service message when a document reader fails. New test/ai-read-errors.test.ts.
+- #170 Leave no empty AI conversation when the AI call fails. New test/ai-chat-failure.test.ts.
+- Each new test fails on old main and passes with its fix. All tests use fakes; no outbound requests.
+- Verification (CI could not run), on the combined tree in /var/tmp/verify: PGlite 108 files, 507 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 108 files, 525 of 525 passed. Main is now ca2ed39, tree identical to the tested tree.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here (shell proxy cannot connect; the web fetch needed an approval no one was present to give). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- All other open items from the 2026-12-06 fourth run below still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, empty value marker, dash separators in invoice and charge text, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in /var/tmp/verify (detached worktree, node_modules linked): full suite on PGlite, then PostgreSQL 16 (initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, port 5433, log /var/tmp/pg.log, createdb trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). Chain both in one nohup job (about 8 and 8 minutes). Do not run targeted tests while the full job runs; it slows both.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, an AI chat, a judgment read, plus the flows listed in earlier runs.
+3. Continue AI error handling: streaming or long running AI jobs (background lead intake, library import OCR, dictation transcription) for clear failure states the user can see; the chat usage undercount in item 5 above.
+4. Apply Fathi's answers on the open questions once given.
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-08 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-08 05:21 Muscat
