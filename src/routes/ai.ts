@@ -104,7 +104,9 @@ aiRoutes.post('/chat', jsonBody(z.object({
   throttle(c)
   await assertCanUseAi(db, org)
 
-  let conv: { id: string; case_id: string | null; jurisdiction: string | null }
+  // A new conversation is only created when the answer is saved, so an AI failure (busy, timeout) leaves no empty
+  // conversation behind in the lawyer's list.
+  let conv: { id: string | null; case_id: string | null; jurisdiction: string | null }
   if (b.conversation_id) {
     const found = await db.one('SELECT id, case_id, jurisdiction FROM ai_conversations WHERE id = $1 AND org_id = $2 AND user_id = $3', [b.conversation_id, org.id, user.id])
     if (!found) throw notFound('Conversation')
@@ -112,14 +114,12 @@ aiRoutes.post('/chat', jsonBody(z.object({
   } else {
     const ctxCase = b.case_id ?? null
     if (ctxCase && !(await db.query('SELECT 1 FROM cases WHERE id = $1 AND org_id = $2', [ctxCase, org.id])).length) throw badRequest('Selected case does not exist.')
-    conv = (await db.one(
-      'INSERT INTO ai_conversations (org_id, user_id, case_id, title, jurisdiction) VALUES ($1, $2, $3, $4, $5) RETURNING id, case_id, jurisdiction',
-      [org.id, user.id, ctxCase, b.message.slice(0, 80), b.jurisdiction ?? org.default_jurisdiction]))! as typeof conv
+    conv = { id: null, case_id: ctxCase, jurisdiction: b.jurisdiction ?? org.default_jurisdiction }
   }
 
-  const history = (await db.query(
+  const history = conv.id ? (await db.query(
     `SELECT role, content FROM (SELECT role, content, created_at, id FROM ai_messages WHERE conversation_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2) h ORDER BY created_at, id`,
-    [conv.id, HISTORY_MESSAGES])) as { role: 'user' | 'assistant'; content: string }[]
+    [conv.id, HISTORY_MESSAGES])) as { role: 'user' | 'assistant'; content: string }[] : []
   const jurisdiction = b.jurisdiction ?? conv.jurisdiction ?? org.default_jurisdiction
   const asOf = b.as_of ?? gulfToday()
   // Retrieve from the jurisdiction's law plus GCC-wide instruments; include the previous question for follow-ups.
@@ -180,18 +180,22 @@ aiRoutes.post('/chat', jsonBody(z.object({
   const cited = sources.filter((s) => refs.has(s.ref)).map(citedSummary)
   const result = completions.at(-1)
 
-  const logId = await db.tx(async (q) => {
-    await q.query(`INSERT INTO ai_messages (org_id, conversation_id, role, content) VALUES ($1, $2, 'user', $3)`, [org.id, conv.id, b.message])
+  const { logId, conversationId } = await db.tx(async (q) => {
+    const conversationId = conv.id ?? (await q.one<{ id: string }>(
+      'INSERT INTO ai_conversations (org_id, user_id, case_id, title, jurisdiction) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+      [org.id, user.id, conv.case_id, b.message.slice(0, 80), conv.jurisdiction]))!.id
+    await q.query(`INSERT INTO ai_messages (org_id, conversation_id, role, content) VALUES ($1, $2, 'user', $3)`, [org.id, conversationId, b.message])
     const msg = await q.one<{ id: string }>(`INSERT INTO ai_messages (org_id, conversation_id, role, content, sources, verification, created_at) VALUES ($1, $2, 'assistant', $3, $4, $5, now() + interval '1 millisecond') RETURNING id`,
-      [org.id, conv.id, reply, cited.length ? JSON.stringify(cited) : null, JSON.stringify({ ...verification, abstained, general: !libraryOnly && !sources.length })])
-    await q.query('UPDATE ai_conversations SET updated_at = now() WHERE id = $1', [conv.id])
+      [org.id, conversationId, reply, cited.length ? JSON.stringify(cited) : null, JSON.stringify({ ...verification, abstained, general: !libraryOnly && !sources.length })])
+    await q.query('UPDATE ai_conversations SET updated_at = now() WHERE id = $1', [conversationId])
     for (const r of completions) await recordAiUsage(q, org.id, user.id, 'chat', r)
-    return logAiUse(q, {
-      orgId: org.id, userId: user.id, feature: 'chat', model: result?.model ?? null, caseId: conv.case_id, conversationId: conv.id, messageId: msg!.id,
+    const logId = await logAiUse(q, {
+      orgId: org.id, userId: user.id, feature: 'chat', model: result?.model ?? null, caseId: conv.case_id, conversationId, messageId: msg!.id,
       jurisdiction, asOf, prompt: b.message, output: withheld ? `[WITHHELD AFTER FAILED CHECK]\n${withheld}` : reply, sources: cited, verification
     })
+    return { logId, conversationId }
   })
-  return c.json({ conversation_id: conv.id, reply, sources: cited, library_matches: sources.length, model: result?.model ?? null, verification, retrieval, translated_query: translatedQuery, log_id: logId, abstained,
+  return c.json({ conversation_id: conversationId, reply, sources: cited, library_matches: sources.length, model: result?.model ?? null, verification, retrieval, translated_query: translatedQuery, log_id: logId, abstained,
     general: !libraryOnly && !sources.length })
 })
 
