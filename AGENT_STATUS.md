@@ -2,7 +2,46 @@
 
 ## Run 2026-12-08 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-08 17:21 Muscat
-- State: RUNNING
+- Finished: 2026-12-08 17:47 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (runs on main end in failure with no job started). Verified locally instead.
+- Baseline on main ca2ed39: npm ci, typecheck clean, npm audit 0 (production deps), PGlite 108 files 507 passed (18 PostgreSQL only skipped), PostgreSQL 16 525 of 525. No lint script in the repo.
+- Audit theme (next step 3): failure states of long running AI work.
+  1. Lead intake: when the AI was busy or returned unreadable JSON, the function threw before the conflict check, so a website enquiry from the opposing party in a current matter showed no conflict warning. The AI call was also not counted when its reply could not be read. Fixed (#171).
+  2. Dictation: a transcribed recording was lost when the file note step failed, so the lawyer had to upload and pay for transcription again; a 200 transcription reply that was not JSON was shown as "No speech was found". Fixed (#172).
+  3. Scanned PDFs (library upload, law import, document upload): when OCR failed because the AI was busy, users were told the file had no text or the import link was wrong. Fixed (#173).
+  4. AI chat usage undercount from the last run (first answer not counted when its regeneration fails). Fixed (#174).
+  5. Safe: document translation (failed state with message, stall detection, retry, usage counted in finally).
+
+### Fixed and merged (merge commit, code only)
+- #171 Save the enquiry conflict check when the AI intake fails. New test/lead-intake-failure.test.ts.
+- #172 Keep a dictation transcript when the file note step fails (transcript returned in error details and put back in the notes box; notes limit 40,000 characters; new English and Arabic message). New test/dictation-failure.test.ts.
+- #173 Say when a scan could not be read instead of reporting no text (503 ocr_failed on library upload, clear import detail, ocr_failed warning on document upload with new English and Arabic message). New test/ocr-failure.test.ts.
+- #174 Count the first chat answer when its regeneration fails. New test/ai-chat-usage.test.ts.
+- Each new test fails on old main and passes with its fix (one dictation test guards typed notes and passes on both). All tests use fakes; no outbound requests.
+- Verification (CI could not run), on the combined tree in /var/tmp/combo: typecheck clean; PGlite 112 files, 518 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 112 files, 536 of 536 passed. Main is now 0f3e23a, tree identical to the tested tree.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here (connection fails). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- All other open items from the 2026-12-06 fourth run below still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, empty value marker, dash separators in invoice and charge text, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked): full suite on PGlite, then PostgreSQL 16 (initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, port 5433, log /var/tmp/pg.log, createdb trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). Chain both in one nohup job (about 7 and 7 minutes). Short targeted test files alongside are fine.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, an AI chat, a dictation, a library upload of a scanned PDF, a website enquiry, plus the flows listed in earlier runs.
+3. AI error handling is now covered for chat, readers, lead intake, dictation, OCR and translation. Next audit theme: the other background jobs (email digests, reminders, scheduled reports, WhatsApp sends) for failures that are silently lost or repeated, and the client portal for missing auth checks on newer routes.
+4. Apply Fathi's answers on the open questions once given.
+5. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+6. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-08 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-08 11:22 Muscat
