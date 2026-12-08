@@ -479,6 +479,8 @@ async function processImport(deps: ImportDeps, row: ImportRow): Promise<{ status
   let text = ''
   let file: { name: string; mime: string; bytes: Uint8Array } | null = null
   let ocr = false
+  // Why a scanned file could not be read (for example a busy AI service), to report instead of "no text".
+  let unread: string | null = null
   const onAiUsage = row.created_by ? (r: any) => recordAiUsage(db, row.org_id, row.created_by!, 'ocr', r) : undefined
   // Long scans are read in batches; keep the row fresh so crash recovery does not restart it.
   const onProgress = async () => { await db.query(`UPDATE library_imports SET started_at = now() WHERE id = $1`, [row.id]) }
@@ -494,6 +496,7 @@ async function processImport(deps: ImportDeps, row: ImportRow): Promise<{ status
     const extracted = await extractWithOcr({ ai, log, onAiUsage, onProgress }, p.bytes, kind, guessName)
     text = extracted.text
     ocr = extracted.ocr
+    if (extracted.unread) unread = extracted.unread
     file = { name: guessName.slice(0, 255), mime: ACCEPTED_TYPES[kind], bytes: p.bytes }
     return true
   }
@@ -532,6 +535,7 @@ async function processImport(deps: ImportDeps, row: ImportRow): Promise<{ status
       ? 'The PDF uses an old font encoding and the AI could not read it. Try again later.'
       : 'The PDF uses an old font encoding; set OPENAI_API_KEY so it can be read with OCR.')
   }
+  if (unread && text.replace(/\s/g, '').length < 100) throw new ImportError(`The law is a scanned file and its text could not be read. ${unread}`)
   if (text.replace(/\s/g, '').length < 100) throw new ImportError('No law text was found at this link. Try the link to the law itself or its PDF.')
   title = (title || new URL(row.url).pathname.split('/').filter(Boolean).pop() || 'Imported law').replace(/\s+/g, ' ').trim().slice(0, 400)
   const meta = guessMeta(title, text)

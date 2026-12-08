@@ -151,6 +151,7 @@ libraryRoutes.post('/sources', async (c) => {
   let text = typeof fields.text === 'string' ? cleanText(fields.text) : ''
   let fileInfo: { name: string; mime: string; bytes: Uint8Array } | null = null
   let ocr = false
+  let unread: string | null = null
   if (file instanceof File && file.size > 0) {
     if (file.size > config.maxUploadBytes) throw new HttpError(413, 'file_too_large', 'This file is too large.')
     const bytes = new Uint8Array(await file.arrayBuffer())
@@ -159,7 +160,11 @@ libraryRoutes.post('/sources', async (c) => {
     const extracted = await extractWithOcr({ ai, log, onAiUsage: (r) => recordAiUsage(db, org.id, user.id, 'ocr', r) }, bytes, kind, file.name)
     text = extracted.text
     ocr = extracted.ocr
+    unread = extracted.unread ?? null
     fileInfo = { name: file.name.slice(0, 255), mime: ACCEPTED_TYPES[kind], bytes }
+  }
+  if (unread && text.replace(/\s/g, '').length < 20) {
+    throw new HttpError(503, 'ocr_failed', `This file is a scan and its text could not be read. ${unread} You can also paste the text instead.`)
   }
   if (text.replace(/\s/g, '').length < 20) throw badRequest('No readable text was found. Upload a text-based PDF or Word file, or paste the text.')
   text = text.slice(0, MAX_TEXT)

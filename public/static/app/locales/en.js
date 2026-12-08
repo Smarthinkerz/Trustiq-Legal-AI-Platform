@@ -245,6 +245,7 @@ export default {
   'docs.language': 'Language',
   'docs.case': 'Case',
   'docs.uploaded': 'Document uploaded',
+  'docs.uploaded_ocr_failed': 'Uploaded, but this scan could not be read because the AI service was unavailable. Upload it again later to read its text.',
   'docs.uploaded_no_text': 'Uploaded, but little text could be extracted. Scanned PDFs need OCR before AI review.',
   'docs.template': 'Document type',
   'docs.parties': 'Parties',

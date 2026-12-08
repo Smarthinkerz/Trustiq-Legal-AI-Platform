@@ -91,14 +91,18 @@ async function pdfBatches(bytes: Uint8Array): Promise<{ from: number; to: number
 export async function extractWithOcr(
   opts: { ai: AiService; log: Logger; onAiUsage?: (c: Completion) => Promise<void>; onProgress?: () => Promise<void> },
   bytes: Uint8Array, kind: FileKind, fileName: string
-): Promise<{ text: string; ocr: boolean }> {
+): Promise<{ text: string; ocr: boolean; unread?: string }> {
   const text = cleanText(await extractText(bytes, kind))
   const garbled = kind === 'pdf' && looksGarbled(text)
   if (kind !== 'pdf' || !(looksScanned(text) || garbled) || !opts.ai.configured) return { text, ocr: false }
+  // unread: why the scan could not be read at all (for example a busy AI service), so callers can say so
+  // instead of reporting that the file has no text.
+  const reason = (err: unknown) => err instanceof HttpError && err.status >= 500 ? err.message : 'The AI could not read the scan.'
   try {
     const batches = await pdfBatches(bytes)
     const parts: string[] = []
     let read = 0
+    let lastError: unknown = null
     if (!batches) {
       const result = await transcribePdf(opts.ai, bytes, fileName)
       await opts.onAiUsage?.(result)
@@ -114,16 +118,18 @@ export async function extractWithOcr(
         } catch (err) {
           opts.log.warn('ocr batch failed', { err, fileName, from: b.from, to: b.to })
           parts.push(`[Pages ${b.from}–${b.to} could not be read]`)
+          lastError = err
         }
         await opts.onProgress?.()
       }
     }
+    if (read === 0) return { text, ocr: false, unread: reason(lastError) }
     const ocrText = cleanText(parts.join('\n\n'))
-    const useful = read > 0 && ocrText.replace(/\s/g, '').length >= 200
-    return read > 0 && (garbled ? useful : ocrText.length > text.length) ? { text: ocrText, ocr: true } : { text, ocr: false }
+    const useful = ocrText.replace(/\s/g, '').length >= 200
+    return (garbled ? useful : ocrText.length > text.length) ? { text: ocrText, ocr: true } : { text, ocr: false }
   } catch (err) {
     // OCR is best-effort; the upload still succeeds with whatever text was found.
     opts.log.warn('ocr failed', { err, fileName })
-    return { text, ocr: false }
+    return { text, ocr: false, unread: reason(err) }
   }
 }
