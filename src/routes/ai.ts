@@ -162,7 +162,13 @@ aiRoutes.post('/chat', jsonBody(z.object({
     if (verification.errors) {
       // One regeneration with the failures named, then withhold.
       const problems = verification.checks.filter((x) => x.severity === 'error').map((x) => `- ${x.detail}`).join('\n')
-      r = await ai.complete({ messages: [...base, { role: 'assistant', content: r.text }, { role: 'user', content: `Your answer failed the automatic citation check:\n${problems}\nRewrite it using only what the passages say, quoting only exact words, citing only articles that exist in the cited passage. If the passages do not answer the question, say so.` }], maxTokens: 3000, temperature: 0 })
+      try {
+        r = await ai.complete({ messages: [...base, { role: 'assistant', content: r.text }, { role: 'user', content: `Your answer failed the automatic citation check:\n${problems}\nRewrite it using only what the passages say, quoting only exact words, citing only articles that exist in the cited passage. If the passages do not answer the question, say so.` }], maxTokens: 3000, temperature: 0 })
+      } catch (err) {
+        // The first answer was already paid for: count it before reporting the failed regeneration.
+        for (const done of completions) await recordAiUsage(db, org.id, user.id, 'chat', done)
+        throw err
+      }
       completions.push(r)
       verification = await verify(r.text)
     }
