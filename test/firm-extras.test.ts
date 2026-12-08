@@ -66,6 +66,26 @@ describe('Enterprise fair use', () => {
   })
 })
 
+describe('fair use alert when the mail server fails', () => {
+  it('sends the alert on the next run instead of losing it', async () => {
+    const { me } = await registered(ctx.app)
+    await ctx.db.query(`UPDATE organizations SET plan = 'enterprise', lawyer_seats = 30, plan_expires_at = now() + interval '1 year' WHERE id = $1`, [me.org.id])
+    await addAiUsage(me.org.id, 9800)
+    const log = createLogger('error', true)
+    const mine = (m: { subject: string; text: string }) => m.subject.startsWith('Fair use 80%') && m.text.includes(`Organization id: ${me.org.id}`)
+    const got: any[] = []
+    let down = true
+    const mailer = { configured: true, send: async (m: any) => { if (!mine(m)) return; if (down) throw new Error('smtp down'); got.push(m) } }
+    await runFairUseAlerts(ctx.db, mailer, ctx.config, log)
+    expect(got).toHaveLength(0)
+    down = false
+    await runFairUseAlerts(ctx.db, mailer, ctx.config, log)
+    expect(got).toHaveLength(1)
+    await runFairUseAlerts(ctx.db, mailer, ctx.config, log)
+    expect(got).toHaveLength(1)
+  })
+})
+
 describe('data deletion requests', () => {
   it('opens one request and sends one email when the same request is sent twice at once', async () => {
     const { c } = await registered(ctx.app)

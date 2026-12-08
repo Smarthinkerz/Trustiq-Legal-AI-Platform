@@ -44,7 +44,13 @@ export async function runFairUseAlerts(db: Db, mailer: Mailer, config: Config, l
         `AI requests: ${o.ai} of ${cap.ai_requests}`, `New documents: ${o.documents} of ${cap.documents}`, `Lawyers counted: ${o.lawyers}`,
         'Nothing has been blocked. Contact the firm if a higher level should be agreed.', `Organization id: ${o.id}`
       ].join('\n')
-    }).then(() => { sent++ }).catch((err) => log.warn('fair use alert failed', { err, org: o.id }))
+    }).then(() => { sent++ }).catch(async (err) => {
+      // Release the claim so the next run sends the alert once the mail server is back.
+      log.warn('fair use alert failed, will retry', { err, org: o.id })
+      await db.query(`UPDATE organizations SET fair_use_alerts = $3::jsonb WHERE id = $1 AND fair_use_alerts = $2::jsonb`,
+        [o.id, JSON.stringify({ month: o.month, level }), JSON.stringify(prev)])
+        .catch((e) => log.error('fair use alert release failed', { err: e, org: o.id }))
+    })
   }
   return sent
 }
