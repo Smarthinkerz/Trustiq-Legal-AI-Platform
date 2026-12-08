@@ -127,10 +127,14 @@ documentRequestsRoutes.post('/:id/remind', async (c) => {
   if (r.last_reminded_at && Date.now() - new Date(r.last_reminded_at).getTime() < REMIND_INTERVAL_MS) throw tooMany('A reminder was sent less than an hour ago.')
   const missing = data.items.filter((i: any) => i.status === 'pending' || i.status === 'rejected').map((i: any) => i.label)
   if (!missing.length) throw conflict('The client has uploaded everything; review the uploads instead.')
+  // Claim the reminder before emailing: two clicks at once send the client one reminder, not two.
+  const claimed = await db.query(
+    `UPDATE document_requests SET last_reminded_at = now() WHERE id = $1 AND status = 'open'
+        AND (last_reminded_at IS NULL OR last_reminded_at < now() - make_interval(secs => $2)) RETURNING id`, [id, REMIND_INTERVAL_MS / 1000])
+  if (!claimed.length) throw tooMany('A reminder was sent less than an hour ago.')
   const firm = await firmName(c, org.id)
   const emailed = await emailClientPortalUsers({ db, mailer, config, log }, org.id, r.client_id, `Reminder: documents requested | ${firm}`,
     requestEmailLines(firm, r.title, missing, { due: r.due_date ? new Date(r.due_date).toISOString().slice(0, 10) : null, reminder: true }))
-  await db.query('UPDATE document_requests SET last_reminded_at = now() WHERE id = $1', [id])
   await audit(c, 'document_request.reminded', 'document_request', id)
   return c.json({ ok: true, emailed })
 })

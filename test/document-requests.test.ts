@@ -106,6 +106,16 @@ describe('document requests', () => {
     }
   })
 
+  it('sends one reminder when two reminder clicks arrive together', async () => {
+    const { c, clientId } = await firmWithPortalClient()
+    const r = await c.post('/api/document-requests', { client_id: clientId, title: 'Lease documents', items: [{ label: 'Signed lease' }] })
+    const id = r.data.request.id
+    const before = ctx.mails.filter((m) => m.subject.startsWith('Reminder: documents requested')).length
+    const both = await Promise.all([0, 1].map(() => c.post(`/api/document-requests/${id}/remind`)))
+    expect(both.map((x) => x.status).sort()).toEqual([200, 429])
+    expect(ctx.mails.filter((m) => m.subject.startsWith('Reminder: documents requested')).length).toBe(before + 1)
+  })
+
   it('reminds, cancels and keeps requests private to the client and firm', async () => {
     const { c, portal, clientId } = await firmWithPortalClient()
     const r = await c.post('/api/document-requests', { client_id: clientId, title: 'KYC', items: [{ label: 'Trade licence' }] })
