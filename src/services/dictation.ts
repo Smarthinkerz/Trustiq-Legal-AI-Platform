@@ -12,7 +12,8 @@ import { jurisdictionName } from './reference'
 // ---------------------------------------------------------------------------
 
 export const MAX_AUDIO_BYTES = 25 * 1024 * 1024 // OpenAI Audio API limit
-export const MAX_NOTES_CHARS = 20_000
+// Room for the transcript of a full-length recording, which comes back for a retry if the note step fails.
+export const MAX_NOTES_CHARS = 40_000
 
 // Recognises the containers browsers and phones produce; WhatsApp voice notes are Ogg/Opus.
 export function sniffAudio(bytes: Uint8Array, name = ''): { mime: string; ext: string } | null {

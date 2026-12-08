@@ -333,6 +333,7 @@ export default {
   "dictate.lang_en": "الإنجليزية",
   "dictate.output": "لغة الملاحظة",
   "dictate.process": "إنشاء الملاحظة",
+  "dictate.transcript_kept": "تم تفريغ تسجيلك نصياً. النص موجود في خانة الملاحظات، فيمكنك إعادة المحاولة دون التسجيل.",
   "dictate.nothing": "سجّل أو ارفع أو اكتب شيئاً أولاً.",
   "dictate.working_audio": "جارٍ تفريغ ملاحظتك الصوتية وتنظيمها…",
   "dictate.working_text": "جارٍ تنظيم ملاحظاتك…",

@@ -68,7 +68,12 @@ export function createAiService(config: Config, log: Logger, fetchImpl: typeof f
         }
         throw unavailable('ai_unavailable', 'The speech service returned an error. Please try again.')
       }
-      const text = typeof data?.text === 'string' ? data.text.trim() : ''
+      // A 200 reply that is not JSON (for example a proxy error page) is a service fault, not a silent recording.
+      if (!data || typeof data !== 'object') {
+        log.error('transcription provider returned an unreadable reply', { status: res.status })
+        throw unavailable('ai_unavailable', 'The speech service returned an unreadable response. Please try again.')
+      }
+      const text = typeof data.text === 'string' ? data.text.trim() : ''
       return { text, model: transcribeModel, promptTokens: data?.usage?.input_tokens ?? 0, completionTokens: data?.usage?.output_tokens ?? 0 }
     },
     async generateImage({ prompt }) {

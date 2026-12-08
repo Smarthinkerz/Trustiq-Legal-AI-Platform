@@ -448,20 +448,31 @@ aiRoutes.post('/cases/:id/dictation', async (c) => {
     transcript = typed ? `${heard.text}\n\n${typed}` : heard.text
   }
 
-  const result = await ai.complete({
-    messages: dictationMessages({ transcript, lang: opts.data.output_language, today: localToday(kase.jurisdiction), kase: kase as any, lawyer: user.name }),
-    json: true, maxTokens: 3000, temperature: 0.1
-  })
-  await recordAiUsage(db, org.id, user.id, 'dictation', result)
+  // A recording that was transcribed is not lost when the next step fails: the transcript goes back with
+  // the error, so the lawyer can retry from the text without uploading (and paying for) the audio again.
+  const heardAudio = transcript !== typed
   let structured
   try {
-    structured = normalizeDictation(parseJsonObject(result.text))
-  } catch {
-    throw new HttpError(502, 'ai_bad_output', 'The AI returned an unreadable result. Please try again.')
+    const result = await ai.complete({
+      messages: dictationMessages({ transcript, lang: opts.data.output_language, today: localToday(kase.jurisdiction), kase: kase as any, lawyer: user.name }),
+      json: true, maxTokens: 3000, temperature: 0.1
+    })
+    await recordAiUsage(db, org.id, user.id, 'dictation', result)
+    try {
+      structured = { ...normalizeDictation(parseJsonObject(result.text)), model: result.model }
+    } catch {
+      throw new HttpError(502, 'ai_bad_output', 'The AI returned an unreadable result. Please try again.')
+    }
+  } catch (err) {
+    if (!heardAudio) throw err
+    const e = err instanceof HttpError ? err : new HttpError(502, 'ai_unavailable', 'The AI could not finish the file note. Please try again.')
+    if (!(err instanceof HttpError)) c.get('deps').log.error('dictation note failed', { err })
+    throw new HttpError(e.status, e.code, e.message, { transcript })
   }
-  if (!structured.note) structured.note = transcript
-  const checked = checkDictationDates(structured, transcript)
-  await logAiUse(db, { orgId: org.id, userId: user.id, feature: 'dictation', model: result.model, caseId: id, prompt: `Dictation: ${transcript.slice(0, 900)}`, output: JSON.stringify(checked),
+  const { model, ...note } = structured
+  if (!note.note) note.note = transcript.slice(0, 20_000) // the saved file note allows 20,000 characters
+  const checked = checkDictationDates(note, transcript)
+  await logAiUse(db, { orgId: org.id, userId: user.id, feature: 'dictation', model, caseId: id, prompt: `Dictation: ${transcript.slice(0, 900)}`, output: JSON.stringify(checked),
     verification: { status: checked.dates_removed ? 'passed_with_warnings' : 'passed', errors: 0, warnings: checked.dates_removed,
       checks: checked.dates_removed ? [{ kind: 'date', severity: 'warning', ok: false, code: 'date_not_in_dictation', detail: `${checked.dates_removed} date(s) removed: they could not be traced to the dictation.` }] : [] } })
   await audit(c, 'ai.dictation', 'case', id, { audio: file instanceof File && file.size > 0, language: opts.data.output_language })
