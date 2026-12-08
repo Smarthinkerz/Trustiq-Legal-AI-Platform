@@ -82,12 +82,17 @@ export async function runDailyDigest(db: Db, mailer: Mailer, config: Config, log
   if (!mailer.configured || hour < DIGEST_HOUR_UTC || hour >= DIGEST_LAST_HOUR_UTC) return 0
   const today = now.toISOString().slice(0, 10)
   let sent = 0
+  // Users whose digest could not be sent in this run: their claim is released so a later run retries,
+  // and they are skipped for the rest of this run.
+  const retryLater: string[] = []
+  let failedInARow = 0
   for (;;) {
     const [user] = await db.query(
-      `UPDATE users SET last_digest_on = $1
-        WHERE id = (SELECT id FROM users WHERE notify_email AND role <> 'client' AND deactivated_at IS NULL
-                      AND (last_digest_on IS NULL OR last_digest_on < $1) LIMIT 1 FOR UPDATE SKIP LOCKED)
-        RETURNING id, org_id, name, email, locale, role`, [today])
+      `UPDATE users u SET last_digest_on = $1
+         FROM (SELECT id, last_digest_on AS previous FROM users WHERE notify_email AND role <> 'client' AND deactivated_at IS NULL
+                 AND (last_digest_on IS NULL OR last_digest_on < $1) AND id <> ALL($2::uuid[]) LIMIT 1 FOR UPDATE SKIP LOCKED) p
+        WHERE u.id = p.id
+        RETURNING u.id, u.org_id, u.name, u.email, u.locale, u.role, p.previous`, [today, retryLater])
     if (!user) break
     const [events, tasks, credentials] = await Promise.all([
       db.query(
@@ -133,8 +138,17 @@ export async function runDailyDigest(db: Db, mailer: Mailer, config: Config, log
         text: lines.join('\n')
       })
       sent++
+      failedInARow = 0
     } catch (err) {
-      log.warn('digest email failed', { err, user: user.id })
+      // A recipient the mail server rejects outright will be rejected again: keep the claim.
+      // Anything else (the mail server down, busy or refusing the login) is retried by a later run.
+      const rejected = (err as { code?: string })?.code === 'EENVELOPE'
+      log.warn('digest email failed', { err, user: user.id, retry: !rejected })
+      if (rejected) continue
+      await db.query(`UPDATE users SET last_digest_on = $2 WHERE id = $1 AND last_digest_on = $3`, [user.id, user.previous, today])
+      retryLater.push(user.id)
+      // Three failures in a row means the mail service is down: stop and let the next run try everyone.
+      if (++failedInARow >= 3) break
     }
   }
   if (sent) log.info('daily digest sent', { sent })
