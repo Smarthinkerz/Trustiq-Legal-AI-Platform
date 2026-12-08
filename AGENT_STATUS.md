@@ -2,7 +2,46 @@
 
 ## Run 2026-12-08 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-12-08 23:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-08 23:48 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (latest runs on main end in failure with no job started). Verified locally instead.
+- Baseline on main 0f3e23a: npm ci, typecheck clean, npm audit 0 (production deps), PGlite suite green (one static asset test needs the CSS build first; passes after npm run build). No lint script in the repo.
+- Audit theme (next step 3): background jobs that silently lose or repeat work, and client portal auth.
+  1. Daily digest: each user was marked as done before the email was sent, so a short mail server outage lost that day's digest for every user. Fixed (#175).
+  2. Enterprise fair use alert (internal email to the TrustIQ team): claimed before sending, so a failed email lost the alert for the month. Fixed (#176).
+  3. WhatsApp reminders: safe. Each send is claimed with a unique row and a failure is recorded as failed with its error, visible in the WhatsApp log (no silent loss, no repeat).
+  4. Renewal reminders and price notices have the same claim before send pattern (a failed email is not retried). Not changed: subscription related, listed under Needs Fathi.
+  5. Client portal: every /api/portal route checks the client role and scopes queries to the signed in client's own record and firm; a client user is refused every other API prefix by the global guard. No gaps found.
+
+### Fixed and merged (merge commit, code only)
+- #175 Retry the daily digest when the mail server is down. A failed send releases the claim so the next run (15 minutes later) retries; an address the mail server rejects (EENVELOPE) is not retried; three failures in a row stop the run. New test/digest-retry.test.ts.
+- #176 Send the fair use alert on the next run when the mail server fails. New test in test/firm-extras.test.ts.
+- New tests fail on old main and pass with the fixes (one digest test guards rejected addresses and passes on both). All tests use fake mailers; no outbound requests.
+- Verification (CI could not run), on the combined tree: typecheck clean; PGlite 113 files, 522 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 113 files, 540 of 540 passed. Main is now 26ba294, tree identical to the tested tree.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here (connection fails). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- New: renewal reminders and price notices lose their email for good when the mail server fails (same pattern fixed for the digest). Approve the same retry fix; it was not made because it touches subscription emails.
+- All other open items from the 2026-12-06 fourth run below still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, empty value marker, dash separators in invoice and charge text, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked, run npm run build first): full suite on PGlite, then PostgreSQL 16 (initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, port 5433, log /var/tmp/pg.log, createdb trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). Chain both in one nohup job (about 7 and 6 minutes).
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, the daily digest log line, plus the flows listed in earlier runs.
+3. Next audit theme: other emails sent from request handlers and jobs (signature reminders, client update emails, portal notifications, document request emails) for failures that are lost without the user knowing; then the Google Calendar sync and library embedding workers for stuck or repeated work.
+4. If Fathi approves, apply the retry fix to renewal reminders and price notices.
+5. Apply Fathi's answers on the open questions once given.
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-08 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-08 17:21 Muscat
