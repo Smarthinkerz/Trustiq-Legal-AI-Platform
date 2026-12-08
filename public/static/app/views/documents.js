@@ -59,7 +59,7 @@ export function openUploadForm({ caseId, caseLabel, clientId, onSaved } = {}) {
         try {
           const res = await api.upload('/api/documents/upload', fd)
           m.close()
-          toast(res.warning === 'little_text' ? t('docs.uploaded_no_text') : res.ocr ? t('docs.uploaded_ocr') : t('docs.uploaded'), res.warning ? 'info' : 'success')
+          toast(res.warning === 'ocr_failed' ? t('docs.uploaded_ocr_failed') : res.warning === 'little_text' ? t('docs.uploaded_no_text') : res.ocr ? t('docs.uploaded_ocr') : t('docs.uploaded'), res.warning ? 'info' : 'success')
           onSaved?.(res.document)
         } catch (err) { showError(err, form) }
       })

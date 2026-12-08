@@ -173,7 +173,7 @@ documentsRoutes.post('/upload', async (c) => {
     file: { name: file.name.slice(0, 255), mime: ACCEPTED_TYPES[kind], bytes }, ocr: extracted.ocr
   })
   await audit(c, 'document.uploaded', 'document', document.id, { file_name: file.name, size: file.size })
-  return c.json({ document, extracted_characters: text.length, ocr: extracted.ocr, warning: text.length < 20 ? 'little_text' : undefined }, 201)
+  return c.json({ document, extracted_characters: text.length, ocr: extracted.ocr, warning: text.length < 20 ? (extracted.unread ? 'ocr_failed' : 'little_text') : undefined }, 201)
 })
 
 documentsRoutes.patch('/:id', jsonBody(updateSchema), async (c) => {
