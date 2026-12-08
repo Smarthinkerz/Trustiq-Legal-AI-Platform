@@ -123,6 +123,58 @@ describe('corporate resolutions', () => {
     expect(await ctx.db.one(`SELECT count(*)::int AS n FROM corporate_people WHERE client_id = $1 AND name = 'Hamad Al Rawahi'`, [co.id])).toEqual({ n: 1 })
   })
 
+  // PGlite runs one transaction at a time, so these orderings can only be forced on PostgreSQL (the CI pass).
+  const waiting = async (count: number) => {
+    for (let i = 0; i < 200; i++) {
+      const [w] = await ctx.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%corporate_resolutions%'`)
+      if (w!.n >= count) return
+      await new Promise((r) => setTimeout(r, 25))
+    }
+    throw new Error('requests did not queue')
+  }
+  const draft = async (name: string) => {
+    const { c: owner } = await registered(ctx.app)
+    const co = (await owner.post('/api/clients', { kind: 'company', name })).data.client
+    await owner.put(`/api/corporate/client/${co.id}`, { legal_form: 'llc', cr_number: '1112223', total_shares: '100' })
+    await owner.post(`/api/corporate/client/${co.id}/people`, { name: 'Salim Al Harthy', role: 'shareholder', shares: '100' })
+    const r = (await owner.post(`/api/resolutions/client/${co.id}`, {
+      purpose: 'change_address', resolved_on: gulfDay(0), params: { address: 'Al Khuwair, Muscat' }
+    })).data.resolution
+    return { owner, r }
+  }
+
+  it.skipIf(!process.env.TEST_DATABASE_URL)('does not change the wording of a resolution signed while an edit was sent', async () => {
+    const { owner, r } = await draft('Wadi Stone LLC')
+    let sign!: Promise<any>, edit!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM corporate_resolutions WHERE id = $1 FOR UPDATE', [r.id])
+      sign = owner.post(`/api/resolutions/${r.id}/sign`, { signed_on: gulfDay(0) })
+      await waiting(1)
+      edit = owner.patch(`/api/resolutions/${r.id}`, { items: [{ en: 'To move the registered office to Sohar.', ar: 'نقل المقر المسجل إلى صحار.' }] })
+      await waiting(2)
+    })
+    expect((await sign).status).toBe(200)
+    expect((await edit).status).toBe(409)
+    const [after] = await ctx.db.query<any>('SELECT status, items FROM corporate_resolutions WHERE id = $1', [r.id])
+    expect(after.status).toBe('signed')
+    expect(after.items).toEqual(r.items)
+  })
+
+  it.skipIf(!process.env.TEST_DATABASE_URL)('checks for placeholders in the wording saved just before signing', async () => {
+    const { owner, r } = await draft('Saham Foods LLC')
+    let edit!: Promise<any>, sign!: Promise<any>
+    await ctx.db.tx(async (t) => {
+      await t.query('SELECT 1 FROM corporate_resolutions WHERE id = $1 FOR UPDATE', [r.id])
+      edit = owner.patch(`/api/resolutions/${r.id}`, { items: [{ en: 'To move the registered office to [●].', ar: 'نقل المقر المسجل إلى [●].' }] })
+      await waiting(1)
+      sign = owner.post(`/api/resolutions/${r.id}/sign`, { signed_on: gulfDay(0) })
+      await waiting(2)
+    })
+    expect((await edit).status).toBe(200)
+    expect((await sign).status).toBe(422)
+    expect(await ctx.db.one('SELECT status FROM corporate_resolutions WHERE id = $1', [r.id])).toEqual({ status: 'draft' })
+  })
+
   it('prints a bilingual resolution with signature blocks', async () => {
     const buf = await renderResolutionDocx({
       firmName: 'Firm', letterhead: null, number: 7, body: 'shareholders', company: 'Co',
