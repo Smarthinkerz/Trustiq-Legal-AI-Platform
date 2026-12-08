@@ -129,6 +129,28 @@ describe('OpenAI client', () => {
     await expect(down.complete({ messages: [] })).rejects.toMatchObject({ status: 503, code: 'ai_unavailable' })
   })
 
+  it('answers clearly when a 200 reply is not JSON (for example a proxy error page)', async () => {
+    const ai = createAiService(config, log, (async () => new Response('<html>Bad gateway</html>', { status: 200 })) as any)
+    await expect(ai.complete({ messages: [] })).rejects.toMatchObject({ status: 503, code: 'ai_unavailable', message: 'The AI service returned an unreadable response. Please try again.' })
+  })
+
+  it('times out a reply whose body stalls after the headers arrive', async () => {
+    const quick = loadConfig({ NODE_ENV: 'test', OPENAI_API_KEY: 'sk-test', AI_TIMEOUT_MS: '50' })
+    const ai = createAiService(quick, log, (async (_url: string, init: any) => {
+      // Headers now, then a body that never finishes unless the request is aborted.
+      const body = new ReadableStream({
+        start(ctrl) {
+          ctrl.enqueue(new TextEncoder().encode('{"choices":'))
+          init.signal.addEventListener('abort', () => ctrl.error(init.signal.reason))
+        }
+      })
+      return new Response(body, { status: 200 })
+    }) as any)
+    const started = Date.now()
+    await expect(ai.complete({ messages: [] })).rejects.toMatchObject({ status: 503, code: 'ai_unavailable', message: 'The AI service took too long to respond. Please try again.' })
+    expect(Date.now() - started).toBeLessThan(2000)
+  })
+
   it('normalises malformed analysis output', () => {
     const r = normalizeAnalysis({ risk_score: '250', issues: [{ severity: 'extreme', issue: 'x' }, { nothing: true }], parties: 'not-an-array' })
     expect(r.risk_score).toBe(100)
