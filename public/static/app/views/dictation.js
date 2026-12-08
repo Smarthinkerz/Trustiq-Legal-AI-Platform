@@ -51,7 +51,7 @@ export function openDictation(kase, { onSaved } = {}) {
       </div>
       <div>
         <label class="label" for="dict-text">${t('dictate.or_type')}</label>
-        <textarea id="dict-text" class="input" rows="3" dir="auto" data-text maxlength="20000" placeholder="${t('dictate.type_placeholder')}">${state.text}</textarea>
+        <textarea id="dict-text" class="input" rows="3" dir="auto" data-text maxlength="40000" placeholder="${t('dictate.type_placeholder')}">${state.text}</textarea>
       </div>
       <div class="grid sm:grid-cols-2 gap-4">
         <div><label class="label" for="dict-spoken">${t('dictate.spoken')}</label>
@@ -113,7 +113,15 @@ export function openDictation(kase, { onSaved } = {}) {
       review()
     } catch (err) {
       showError(err)
+      // The recording was already transcribed: keep the text so the lawyer can retry without the audio.
+      const kept = typeof err?.details?.transcript === 'string' ? err.details.transcript : ''
+      if (kept) {
+        state.text = kept
+        state.audio = null
+        state.audioName = ''
+      }
       capture()
+      if (kept) toast(t('dictate.transcript_kept'))
     }
   })
 

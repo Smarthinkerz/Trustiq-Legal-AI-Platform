@@ -333,6 +333,7 @@ export default {
   "dictate.lang_en": "English",
   "dictate.output": "Write the note in",
   "dictate.process": "Create note",
+  "dictate.transcript_kept": "Your recording was transcribed. The text is in the notes box, so you can try again without the recording.",
   "dictate.nothing": "Record, upload or type something first.",
   "dictate.working_audio": "Transcribing and organizing your voice note…",
   "dictate.working_text": "Organizing your notes…",
