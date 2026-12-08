@@ -154,17 +154,23 @@ resolutionRoutes.patch('/:id', jsonBody(z.object({
   const id = uuidParam(c.req.param('id'), 'Resolution')
   const b = c.req.valid('json')
   const { db } = c.get('deps')
-  const cur = await loadResolution(db, org.id, id)
-  const onlyNotes = Object.keys(b).every((k) => k === 'notes')
-  if (cur.status === 'signed' && !onlyNotes) throw conflict('A signed resolution cannot be changed. Draft a new one instead.')
-  const co = await company(db, org.id, cur.client_id)
-  if (b.signer_ids !== undefined && b.signer_ids && !signersFor(co, cur.body, b.signer_ids).chosen.length) throw badRequest('Choose at least one signer.')
-  const list = b.items ? b.items.filter((x) => x.en || x.ar) : cur.items
-  if (!list.length) throw badRequest('Add at least one item to the resolution.')
-  await db.query(
-    `UPDATE corporate_resolutions SET resolved_on = $3, place = $4, items = $5, signer_ids = $6, notes = $7, updated_at = now() WHERE id = $1 AND org_id = $2`,
-    [id, org.id, b.resolved_on ?? cur.resolved_on, b.place !== undefined ? b.place : cur.place, JSON.stringify(list),
-      JSON.stringify(b.signer_ids !== undefined ? b.signer_ids : cur.signer_ids), b.notes !== undefined ? b.notes : cur.notes])
+  // Lock the resolution before reading it: an edit sent while it is being signed must not change the signed wording,
+  // and two edits at once apply one after the other.
+  const { cur, co } = await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM corporate_resolutions WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const cur = await loadResolution(q, org.id, id)
+    const onlyNotes = Object.keys(b).every((k) => k === 'notes')
+    if (cur.status === 'signed' && !onlyNotes) throw conflict('A signed resolution cannot be changed. Draft a new one instead.')
+    const co = await company(q, org.id, cur.client_id)
+    if (b.signer_ids !== undefined && b.signer_ids && !signersFor(co, cur.body, b.signer_ids).chosen.length) throw badRequest('Choose at least one signer.')
+    const list = b.items ? b.items.filter((x) => x.en || x.ar) : cur.items
+    if (!list.length) throw badRequest('Add at least one item to the resolution.')
+    await q.query(
+      `UPDATE corporate_resolutions SET resolved_on = $3, place = $4, items = $5, signer_ids = $6, notes = $7, updated_at = now() WHERE id = $1 AND org_id = $2`,
+      [id, org.id, b.resolved_on ?? cur.resolved_on, b.place !== undefined ? b.place : cur.place, JSON.stringify(list),
+        JSON.stringify(b.signer_ids !== undefined ? b.signer_ids : cur.signer_ids), b.notes !== undefined ? b.notes : cur.notes])
+    return { cur, co }
+  })
   await audit(c, 'resolution.updated', 'client', cur.client_id, { resolution: id })
   return c.json({ resolution: present(await loadResolution(db, org.id, id), co) })
 })
@@ -176,25 +182,28 @@ resolutionRoutes.post('/:id/sign', jsonBody(z.object({ signed_on: day, apply: z.
   const id = uuidParam(c.req.param('id'), 'Resolution')
   const b = c.req.valid('json')
   const { db } = c.get('deps')
-  const cur = await loadResolution(db, org.id, id)
-  if (cur.status === 'signed') throw conflict('This resolution is already signed.')
-  if (b.signed_on > (await gulfToday(db))) throw badRequest('The signing date is in the future.')
-  if (b.signed_on < cur.resolved_on) throw badRequest('The signing date is before the resolution date.')
-  // An AI draft marks details it was not given with [●]; a resolution cannot be signed with gaps.
-  if ((cur.items as Item[]).some((x) => /\[\s*(●|•|\.\.\.|…)\s*\]/.test(`${x.en} ${x.ar}`))) {
-    throw new HttpError(422, 'placeholders_left', 'Fill in every [●] placeholder before the resolution is signed.')
-  }
-  const applies = b.apply && (APPLICABLE as readonly string[]).includes(cur.purpose)
-  const p = cur.params as Params
-  const effective = p.effective_on || cur.resolved_on
-  await db.tx(async (q) => {
-    // Only a resolution not yet signed is signed: two sign requests at once must not apply the change twice.
+  const today = await gulfToday(db)
+  // Lock the resolution and check the wording it is signed with: an edit sent at the same moment cannot slip
+  // a gap or a different date past these checks, and two sign requests at once cannot apply the change twice.
+  const { cur, applies } = await db.tx(async (q) => {
+    await q.query('SELECT 1 FROM corporate_resolutions WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+    const cur = await loadResolution(q, org.id, id)
+    if (cur.status === 'signed') throw conflict('This resolution is already signed.')
+    if (b.signed_on > today) throw badRequest('The signing date is in the future.')
+    if (b.signed_on < cur.resolved_on) throw badRequest('The signing date is before the resolution date.')
+    // An AI draft marks details it was not given with [●]; a resolution cannot be signed with gaps.
+    if ((cur.items as Item[]).some((x) => /\[\s*(●|•|\.\.\.|…)\s*\]/.test(`${x.en} ${x.ar}`))) {
+      throw new HttpError(422, 'placeholders_left', 'Fill in every [●] placeholder before the resolution is signed.')
+    }
+    const applies = b.apply && (APPLICABLE as readonly string[]).includes(cur.purpose)
+    const p = cur.params as Params
+    const effective = p.effective_on || cur.resolved_on
     const done = await q.query(
       `UPDATE corporate_resolutions SET status = 'signed', signed_on = $3, applied_at = CASE WHEN $4::boolean THEN now() ELSE NULL END, updated_at = now()
         WHERE id = $1 AND org_id = $2 AND status <> 'signed' RETURNING id`,
       [id, org.id, b.signed_on, applies])
     if (!done.length) throw conflict('This resolution is already signed.')
-    if (!applies) return
+    if (!applies) return { cur, applies }
     if (cur.purpose === 'appoint_manager' || cur.purpose === 'authorise_signatory') {
       await q.query(
         `INSERT INTO corporate_people (org_id, client_id, name, name_ar, role, nationality, id_number, signing_authority, appointed_on, notes, created_by)
@@ -208,6 +217,7 @@ resolutionRoutes.post('/:id/sign', jsonBody(z.object({ signed_on: day, apply: z.
         `INSERT INTO corporate_profiles (client_id, org_id, registered_address, updated_by) VALUES ($1, $2, $3, $4)
          ON CONFLICT (client_id) DO UPDATE SET registered_address = $3, updated_by = $4, updated_at = now()`, [cur.client_id, org.id, p.address, user.id])
     }
+    return { cur, applies }
   })
   await audit(c, 'resolution.signed', 'client', cur.client_id, { resolution: id, applied: applies })
   const co = await company(db, org.id, cur.client_id)
@@ -222,7 +232,10 @@ resolutionRoutes.delete('/:id', async (c) => {
   const cur = await loadResolution(db, org.id, id)
   // A signed resolution is part of the company's history; only partners may remove it.
   if (cur.status === 'signed' && user.role === 'lawyer') throw conflict('A signed resolution can only be deleted by an owner or admin.')
-  await db.query('DELETE FROM corporate_resolutions WHERE id = $1 AND org_id = $2', [id, org.id])
+  // A lawyer's delete only removes a draft: a resolution signed since it was read stays.
+  const gone = await db.query(`DELETE FROM corporate_resolutions WHERE id = $1 AND org_id = $2 AND ($3::boolean OR status <> 'signed') RETURNING id`,
+    [id, org.id, user.role !== 'lawyer'])
+  if (!gone.length) throw conflict('A signed resolution can only be deleted by an owner or admin.')
   await audit(c, 'resolution.deleted', 'client', cur.client_id, { resolution: id, number: cur.number, status: cur.status })
   return c.json({ ok: true })
 })
