@@ -278,7 +278,9 @@ judgmentRoutes.post('/case/:id/read', jsonBody(z.object({ document_id: z.string(
   try {
     out = await extractWithEvidence({ ai, messages: judgmentMessages(text, { client: k.client_name, opponent: k.opposing_party, today }), normalize: normalizeJudgment,
       spec: JUDGMENT_FIELDS, source: text, critical: ['judgment_date'], maxTokens: 1200 })
-  } catch {
+  } catch (err) {
+    // A busy, slow or unreachable AI service keeps its own message (try again); only an unreadable reply asks for typing.
+    if (err instanceof HttpError) throw err
     throw new HttpError(502, 'ai_bad_output', 'The AI could not read this document. Please type the details.')
   }
   for (const r of out.completions) await recordAiUsage(db, org.id, user.id, 'judgment_read', r)

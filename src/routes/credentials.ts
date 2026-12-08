@@ -178,7 +178,9 @@ credentialsRoutes.post('/extract', jsonBody(z.object({ document_id: z.string().u
   try {
     out = await extractWithEvidence({ ai, messages: extractMessages(doc.content, today), normalize: normalizeExtraction,
       spec: CREDENTIAL_FIELDS, source: doc.content, critical: ['expires_on', 'number'], maxTokens: 1000 })
-  } catch {
+  } catch (err) {
+    // A busy, slow or unreachable AI service keeps its own message (try again); only an unreadable reply asks for typing.
+    if (err instanceof HttpError) throw err
     throw new HttpError(502, 'ai_bad_output', 'The AI could not read this document. Please type the details.')
   }
   for (const r of out.completions) await recordAiUsage(db, org.id, user.id, 'credential_extract', r)
