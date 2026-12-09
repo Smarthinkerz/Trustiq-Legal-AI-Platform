@@ -2,7 +2,45 @@
 
 ## Run 2026-12-09 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-12-09 23:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-09 23:55 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (runs on main end in failure with no job started). Verified locally instead.
+- Baseline on main f16380b: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps), PGlite 115 files, 536 passed, 18 PostgreSQL only skipped. No lint script in the repo.
+- Theme (next step 3): authorization inside firms.
+  1. Owner and admin only actions (team roles, invites, branding, audit log, API keys, data export, deletion requests) all call requireRole on the server; existing tests cover them (org-workspace-access, api-keys and the per module access tests).
+  2. API keys act as their creator's current role, and read only keys are refused for any non GET at the middleware, so they cannot write anywhere. Support staff on subscription seats are blocked from every AI route through assertCanUseAi (covered in firm-billing.test.ts).
+  3. Gap found and fixed: client portal logins (role client in the same users table) appeared in the team list and every assignee picker. In Settings > Team an admin's role picker could turn a portal login into a firm member, and a matter could be assigned to a portal login (who would then get that matter's internal payment notices). Fixed (#183).
+- Theme (next step 4): CSV exports for formula injection. No gap: every register export (KYC, judgments via settlement, notices, leases, cheques, arbitration, onboarding, experts, closing, reports) goes through toCsv, which prefixes cells starting with =, +, -, @, tab or CR (plain numbers kept), and the AI log export has its own equivalent guard; test/practice-insights.test.ts covers it.
+
+### Fixed and merged (merge commit, code only)
+- #183 Keep client portal logins out of the team list and matter assignment. GET /api/org/members and the member count leave out role client; PATCH and DELETE /api/org/members/:id return 404 for a portal login; case create and edit reject a portal login as assignee (same rule tasks and the court roll already used). New test/team-portal-users.test.ts (3 tests) fails on old main and passes with the fix. No migration.
+- Verification (CI could not run), in a clean worktree of the PR branch: typecheck clean; PGlite 116 files, 539 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 116 files, 557 of 557 passed. Main is now d17656d, tree identical to the tested tree. No outbound requests in tests.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (connection fails). Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- Renewal reminders and price notices lose their email for good when the mail server fails. Approve the same retry fix used for the digest (subscription emails, so not made).
+- Dashes still left on purpose, waiting for approval: subscription period line, Arabic subscription payment messages, invoice and receipt text, client funds case label, the empty value marker.
+- All other open items from the 2026-12-06 fourth run still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked, npm run build first): PGlite full suite, then PostgreSQL 16 (/usr/lib/postgresql/16/bin; initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start with pg_ctl -o '-p 5433 -k /var/tmp', createdb -h /var/tmp -p 5433 -U trustiq trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). About 8 and 5 minutes.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, Settings > Team (no portal logins listed) and the case assignee picker, plus the flows listed in earlier runs.
+3. Next audit theme: the client portal side of the same boundary. Check every /api/portal route and the portal screens for data a client should not see (internal notes, other clients' cases on shared matters, team member emails, invoice internals), and that a deactivated portal login loses its sessions.
+4. Then: other user references that should only accept firm members (event attendees, lead handled_by, signature request owners, hearing prep assignees) for the role client gap found this run.
+5. If Fathi approves, apply the retry fix to renewal reminders and price notices, and the remaining subscription and invoice dash changes.
+6. Apply Fathi's answers on the open questions once given.
+7. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-09 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-09 17:22 Muscat
