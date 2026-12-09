@@ -228,7 +228,9 @@ export async function syncConnection(d: GoogleDeps, userId: string): Promise<{ c
       ? (err.code === 'invalid_grant' ? 'Google access was revoked or expired. Connect Google Calendar again.' : err.message)
       : 'Could not reach Google Calendar.'
     d.log.warn('google calendar sync failed', { userId, err })
-    await db.query(`UPDATE calendar_connections SET last_error = $2, sync_started_at = NULL WHERE user_id = $1`, [userId, message.slice(0, 500)])
+    // The claim cleared needs_sync: set it again so the changes that did not reach Google are retried on the next run,
+    // not at the hourly refresh. Revoked access is skipped by the worker until the user connects again.
+    await db.query(`UPDATE calendar_connections SET last_error = $2, sync_started_at = NULL, needs_sync = true WHERE user_id = $1`, [userId, message.slice(0, 500)])
     throw err
   }
 }
@@ -238,17 +240,22 @@ export async function syncConnection(d: GoogleDeps, userId: string): Promise<{ c
 export async function runCalendarSync(d: GoogleDeps, { max = 20 } = {}) {
   if (!d.config.google) return 0
   let done = 0
+  // Each connection is tried at most once per run: a failed sync is eligible again at once, and without this
+  // one broken connection could use every slot of the run while the other users' calendars wait.
+  const tried: string[] = []
   while (done < max) {
     const [claimed] = await d.db.query<{ user_id: string }>(
       `UPDATE calendar_connections SET sync_started_at = now(), needs_sync = false
         WHERE user_id = (
           SELECT user_id FROM calendar_connections
            WHERE (sync_started_at IS NULL OR sync_started_at < now() - interval '10 minutes')
+             AND NOT (user_id = ANY($1::uuid[]))
              AND (last_error IS NULL OR last_error NOT LIKE 'Google access was revoked%')
              AND (needs_sync OR last_synced_at IS NULL OR last_synced_at < now() - interval '1 hour')
            ORDER BY needs_sync DESC, last_synced_at NULLS FIRST LIMIT 1 FOR UPDATE SKIP LOCKED)
-        RETURNING user_id`)
+        RETURNING user_id`, [tried])
     if (!claimed) break
+    tried.push(claimed.user_id)
     await syncConnection(d, claimed.user_id).catch(() => {})
     done++
   }
