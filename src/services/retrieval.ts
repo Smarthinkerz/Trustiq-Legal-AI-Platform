@@ -46,8 +46,9 @@ export function createEmbeddingService(config: Config, log: Logger, fetchImpl: t
       const data: any = await res.json().catch(() => null)
       if (!res.ok || !Array.isArray(data?.data)) {
         log.error('embedding provider error', { status: res.status, error: data?.error?.message ?? data?.error })
-        throw new Error(`embedding request failed (${res.status})`)
+        throw Object.assign(new Error(`embedding request failed (${res.status})`), { status: res.status })
       }
+      if (data.data.length !== texts.length) throw new Error(`embedding provider returned ${data.data.length} vectors for ${texts.length} passages`)
       return [...data.data].sort((a: any, b: any) => (a.index ?? 0) - (b.index ?? 0)).map((d: any) => d.embedding as number[])
     }
   }
@@ -228,22 +229,62 @@ export async function hybridSearch(deps: RetrievalDeps, orgId: string, question:
   return { passages: ranked.slice(0, limit), info }
 }
 
+// A 4xx other than 408 and 429 means the provider will never accept this input (for example a
+// passage it cannot tokenise). Anything else (busy, rate limited, outage, network) is retried later.
+function permanentlyRefused(err: unknown) {
+  const status = Number((err as { status?: unknown })?.status)
+  return status >= 400 && status < 500 && status !== 408 && status !== 429
+}
+
+// Passages the provider refused, per database and model, so one bad passage does not block every
+// later one. Kept in memory: after a restart each is tried once more.
+const refusedPassages = new WeakMap<Db, Map<string, Set<string>>>()
+
 // Background job: embeds passages that have no vector yet (or one from another model).
 export async function runEmbeddingBackfill(deps: { db: Db; log: Logger; embeddings?: EmbeddingService }, opts: { max?: number; batch?: number } = {}) {
   const emb = deps.embeddings
   if (!emb?.configured) return 0
   const batch = opts.batch ?? 32
+  let models = refusedPassages.get(deps.db)
+  if (!models) { models = new Map(); refusedPassages.set(deps.db, models) }
+  let refused = models.get(emb.model)
+  if (!refused) { refused = new Set(); models.set(emb.model, refused) }
   let done = 0
-  while (done < (opts.max ?? 512)) {
+  let skipped = 0
+  const save = async (id: string, vector: number[]) => {
+    await deps.db.query(`UPDATE library_chunks SET embedding = $2, embedding_model = $3, embedded_at = clock_timestamp() WHERE id = $1`, [id, vector, emb.model])
+    done++
+  }
+  while (done + skipped < (opts.max ?? 512)) {
     const rows = await deps.db.query<{ id: string; label: string | null; text: string; title: string }>(
       `SELECT c.id, c.label, c.text, s.title FROM library_chunks c JOIN library_sources s ON s.id = c.source_id
-        WHERE c.embedding IS NULL OR c.embedding_model IS DISTINCT FROM $1 ORDER BY c.id LIMIT $2`, [emb.model, batch])
+        WHERE (c.embedding IS NULL OR c.embedding_model IS DISTINCT FROM $1) AND NOT (c.id = ANY($3::uuid[]))
+        ORDER BY c.id LIMIT $2`, [emb.model, batch, [...refused]])
     if (!rows.length) break
-    const vectors = await emb.embed(rows.map((r) => `${r.title}${r.label ? ` – ${r.label}` : ''}\n${r.text}`), 'passage')
-    for (let i = 0; i < rows.length; i++) {
-      await deps.db.query(`UPDATE library_chunks SET embedding = $2, embedding_model = $3, embedded_at = clock_timestamp() WHERE id = $1`, [rows[i]!.id, vectors[i], emb.model])
+    const texts = rows.map((r) => `${r.title}${r.label ? ` – ${r.label}` : ''}\n${r.text}`)
+    let vectors: number[][] | null = null
+    try {
+      vectors = await emb.embed(texts, 'passage')
+    } catch (err) {
+      // Busy, rate limited or down: stop and try again on the next run.
+      if (!permanentlyRefused(err)) throw err
     }
-    done += rows.length
+    if (vectors) {
+      for (let i = 0; i < rows.length; i++) await save(rows[i]!.id, vectors[i]!)
+    } else {
+      // The provider refused the batch: embed one by one so only the refused passage is set aside.
+      for (let i = 0; i < rows.length; i++) {
+        try {
+          const [vector] = await emb.embed([texts[i]!], 'passage')
+          await save(rows[i]!.id, vector!)
+        } catch (err) {
+          if (!permanentlyRefused(err)) throw err
+          refused.add(rows[i]!.id)
+          skipped++
+          deps.log.warn('embedding provider refused a library passage; skipping it', { chunk_id: rows[i]!.id, model: emb.model, status: (err as { status?: number }).status })
+        }
+      }
+    }
     if (rows.length < batch) break
   }
   if (done) deps.log.info('embedded library passages', { count: done, model: emb.model })
