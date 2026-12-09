@@ -2,7 +2,49 @@
 
 ## Run 2026-12-09 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-09 05:21 Muscat
-- State: STARTED
+- Finished: 2026-12-09 05:47 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (latest runs on main end in failure with no job started). Verified locally instead.
+- Baseline on main 26ba294: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps). No lint script in the repo.
+- Audit theme (next step 3): emails sent from request handlers whose failure the lawyer never sees, then the calendar sync and library embedding workers.
+  1. Document requests: a new request said "The client has been notified" when the email failed; a returned upload gave no sign the client was not told; a failed reminder kept its one hour claim (no retry possible) and the screen said the client had no portal access. Fixed (#177).
+  2. Client updates and firm messages to the client: an email failure was silent (update toast said only "published to the client portal"). Fixed (#178).
+  3. Google Calendar sync worker: a failed sync was immediately claimable again, so one connection Google kept refusing was called 20 times in a single run (20 calls a minute) while other users waited; and a change that hit a short Google outage waited for the hourly refresh because the claim cleared needs_sync. Fixed (#179).
+  4. Safe: signature invitations and reminders (UI shows emailed or "Not emailed. Share the link"), portal invites (UI shows the link when the email fails), portal and signing notifications to lawyers (logged, low impact).
+  5. Found, not changed yet: library embedding backfill always takes the oldest unembedded passages first, so a batch the embedding provider permanently refuses (for example a 400 on one passage) would block every later passage. Needs a skip marker; next run.
+
+### Fixed and merged (merge commit, code only)
+- #177 Tell the lawyer when a document request email fails. emailClientPortalUsers returns sent and failed; create and return replies include email_failed; a reminder that reached no one gives its claim back and returns 503 email_failed. New tests in test/document-requests.test.ts. A second commit compares the claim time as text (PostgreSQL microseconds), found by the PostgreSQL run.
+- #178 Tell the lawyer when a client update or message email fails (email_failed in both replies and in the audit entry; new English and Arabic strings). New test/client-email-failure.test.ts.
+- #179 Retry failed calendar syncs on the next run, once per run. Two new tests in test/google-calendar.test.ts (fake Google can mark a calendar as down).
+- Every new test fails on old main and passes with its fix. All tests use fakes; no outbound requests. test/helpers.ts now also returns the fake mailer.
+- Verification (CI could not run), on the combined tree in /var/tmp/combo: typecheck clean; PGlite 114 files, 529 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 114 files, 547 of 547 passed. Main is now 3a186ea, tree identical to the tested tree.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from here (connection fails; the web fetch needed an approval no one was present to give). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- Renewal reminders and price notices lose their email for good when the mail server fails. Approve the same retry fix used for the digest (subscription emails, so not made).
+- All other open items from the 2026-12-06 fourth run still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, empty value marker, dash separators in invoice and charge text, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked, npm run build first): PGlite full suite, then PostgreSQL 16 (initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start with pg_ctl -o '-p 5433 -k /var/tmp', createdb trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). About 6 and 5 minutes. Do not run targeted PostgreSQL tests on the same database while the full run is going (it caused a false failure this run).
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, a document request reminder, a client update publish, a Google Calendar sync, plus the flows listed in earlier runs.
+3. Library embedding backfill: skip a passage the provider permanently refuses (embed one by one after a failed batch, mark only the refused passage, keep retrying on 429 and 5xx), with tests using a fake embedding service.
+4. Then the library import worker (runLibraryImports) and WhatsApp case update sends for stuck or repeated work.
+5. If Fathi approves, apply the retry fix to renewal reminders and price notices.
+6. Apply Fathi's answers on the open questions once given.
+7. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
+
 
 ## Run 2026-12-08 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-12-08 23:21 Muscat
