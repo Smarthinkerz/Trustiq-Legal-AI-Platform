@@ -47,7 +47,7 @@ function intakePanel(l) {
       ${i.opposing_parties.length ? html`<p class="text-xs"><span class="text-slate-500">${t('intake.opposing')}:</span> <span dir="auto">${i.opposing_parties.join('، ')}</span></p>` : ''}
       ${i.unverified_parties?.length ? html`<p class="text-xs text-amber-700"><i class="fas fa-triangle-exclamation"></i> ${t('intake.unverified_parties', { names: i.unverified_parties.join('، ') })}</p>` : ''}
       ${i.amount ? html`<p class="text-xs"><span class="text-slate-500">${t('intake.amount')}:</span> <span dir="auto">${i.amount}</span>${i.amount_unverified ? html` <span class="text-amber-700">(${t('intake.amount_unverified')})</span>` : ''}</p>` : ''}
-      ${i.key_dates.length ? html`<ul class="text-xs space-y-0.5">${i.key_dates.map((d) => html`<li><i class="fas fa-calendar-day text-slate-400 me-1"></i><span dir="ltr">${d.date}</span> – <span dir="auto">${d.what}</span></li>`)}</ul>` : ''}
+      ${i.key_dates.length ? html`<ul class="text-xs space-y-0.5">${i.key_dates.map((d) => html`<li><i class="fas fa-calendar-day text-slate-400 me-1"></i><span dir="ltr">${d.date}</span>: <span dir="auto">${d.what}</span></li>`)}</ul>` : ''}
       ${i.red_flags.length ? html`<ul class="text-xs text-red-700 space-y-0.5">${i.red_flags.map((f) => html`<li><i class="fas fa-flag me-1"></i>${f}</li>`)}</ul>` : ''}
       ${i.questions.length ? html`<details class="text-xs"><summary class="cursor-pointer text-brand-700">${t('intake.questions', { n: i.questions.length })}</summary>
         <ol class="list-decimal ms-5 mt-1 space-y-0.5" dir="auto">${i.questions.map((q) => html`<li>${q}</li>`)}</ol></details>` : ''}
@@ -224,7 +224,7 @@ async function openConvertDialog(lead, onDone) {
       <section class="space-y-3">
         <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="open_case" checked data-change="case" />${t('web.open_case')}</label>
         <div class="grid sm:grid-cols-2 gap-3 ps-6" data-case>
-          ${inputField({ name: 'case_title', label: t('web.case_title'), value: intake?.case_title || (lead.practice_area ? `${refLabel('practice_areas', lead.practice_area)} – ${lead.name}` : lead.name), required: true, cls: 'sm:col-span-2' })}
+          ${inputField({ name: 'case_title', label: t('web.case_title'), value: intake?.case_title || (lead.practice_area ? `${refLabel('practice_areas', lead.practice_area)}: ${lead.name}` : lead.name), required: true, cls: 'sm:col-span-2' })}
           ${selectField({ name: 'case_practice_area', label: t('web.practice_area'), options: refOptions('practice_areas'), value: lead.practice_area || intake?.practice_area || '', empty: '—' })}
           ${selectField({ name: 'case_jurisdiction', label: t('common.jurisdiction'), options: jurisdictions, value: intake?.jurisdiction || store.me.org.default_jurisdiction })}
           ${inputField({ name: 'case_opposing', label: t('cases.opposing_party'), value: intake?.opposing_parties?.join(', ') || '', cls: 'sm:col-span-2', attrs: 'dir="auto"', hint: intake?.opposing_parties?.length ? t('intake.from_enquiry') : '' })}
@@ -715,8 +715,8 @@ async function siteTab(root, ctx, { site, url }) {
         <div></div>
         ${textareaField({ name: 'address', label: `${t('web.address')} (${t('common.english')})`, value: site.address || '', rows: 2, dir: 'ltr' })}
         ${textareaField({ name: 'address_ar', label: `${t('web.address')} (${t('common.arabic')})`, value: site.address_ar || '', rows: 2, dir: 'rtl' })}
-        ${inputField({ name: 'office_hours', label: `${t('web.office_hours')} (${t('common.english')})`, value: site.office_hours || '', dir: 'ltr', placeholder: 'Sun–Thu, 8:00–16:00' })}
-        ${inputField({ name: 'office_hours_ar', label: `${t('web.office_hours')} (${t('common.arabic')})`, value: site.office_hours_ar || '', dir: 'rtl', placeholder: 'الأحد–الخميس، ٨:٠٠–١٦:٠٠' })}
+        ${inputField({ name: 'office_hours', label: `${t('web.office_hours')} (${t('common.english')})`, value: site.office_hours || '', dir: 'ltr', placeholder: 'Sun to Thu, 8:00 to 16:00' })}
+        ${inputField({ name: 'office_hours_ar', label: `${t('web.office_hours')} (${t('common.arabic')})`, value: site.office_hours_ar || '', dir: 'rtl', placeholder: 'الأحد إلى الخميس، ٨:٠٠ إلى ١٦:٠٠' })}
       </section>
       <section class="card card-pad grid lg:grid-cols-2 gap-4">
         <div class="lg:col-span-2">

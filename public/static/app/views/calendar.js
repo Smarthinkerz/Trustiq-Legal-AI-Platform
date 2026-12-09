@@ -114,7 +114,7 @@ export async function calendarView(root, { query, isCurrent, rerender }) {
     ${pageHeader(t('nav.calendar'), t('events.subtitle'), html`<a class="btn btn-outline" href="#/roll"><i class="fas fa-landmark"></i>${t('roll.title')}</a>${ro ? '' : html`<button class="btn btn-primary" data-action="new"><i class="fas fa-plus"></i>${t('events.new')}</button>`}`)}
     ${overdueItems.length ? html`<div class="rounded-lg bg-red-50 border border-red-200 p-4 mb-6">
       <h2 class="font-semibold text-red-800 mb-2"><i class="fas fa-triangle-exclamation"></i> ${t('events.overdue_title', { n: overdueItems.length })}</h2>
-      <ul class="space-y-1 text-sm">${overdueItems.map((e) => html`<li><button class="text-red-800 hover:underline text-start" data-action="edit" data-id="${e.id}" data-src="overdue">${fmtDate(eventDay(e.starts_at, e.all_day))} – ${e.title}${e.case_reference ? ` (${e.case_reference})` : ''}</button></li>`)}</ul>
+      <ul class="space-y-1 text-sm">${overdueItems.map((e) => html`<li><button class="text-red-800 hover:underline text-start" data-action="edit" data-id="${e.id}" data-src="overdue">${fmtDate(eventDay(e.starts_at, e.all_day))}: ${e.title}${e.case_reference ? ` (${e.case_reference})` : ''}</button></li>`)}</ul>
     </div>` : ''}
     <div class="grid xl:grid-cols-4 gap-6">
       <section class="card xl:col-span-3 overflow-hidden">

@@ -80,7 +80,7 @@ export async function mountAiLog(container, filter) {
       <div class="text-xs text-slate-500">${fmtDateTime(e.created_at)}${e.user_name ? ` · ${e.user_name}` : ''}${e.model ? ` · ${e.model}` : ''}</div>
       ${e.sources?.length ? html`<div class="text-xs text-slate-600" dir="auto">${e.sources.map((s) => s.citation).join(' · ')}</div>` : ''}
       ${e.reviewed_at
-        ? html`<div class="text-xs text-emerald-700"><i class="fas fa-user-check"></i> ${t('verify.reviewed_by', { name: e.reviewed_by_name || '', date: fmtDateTime(e.reviewed_at) })}${e.review_note ? html` – <span dir="auto">${e.review_note}</span>` : ''}</div>`
+        ? html`<div class="text-xs text-emerald-700"><i class="fas fa-user-check"></i> ${t('verify.reviewed_by', { name: e.reviewed_by_name || '', date: fmtDateTime(e.reviewed_at) })}${e.review_note ? html`: <span dir="auto">${e.review_note}</span>` : ''}</div>`
         : can('owner', 'admin', 'lawyer') ? html`<button class="btn btn-outline btn-sm" data-review="${e.id}"><i class="fas fa-user-check"></i>${t('verify.mark_reviewed')}</button>` : ''}
     </li>`)}</ul>` : html`<p class="px-5 py-4 text-sm text-slate-500">${t('verify.log_empty')}</p>`}
   </section>`)

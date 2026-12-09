@@ -34,7 +34,7 @@ async function checkConflicts(form, box, excludeId) {
     render(box, html`<div class="rounded-lg ${r.conflict ? 'bg-red-50 text-red-800 border-red-200' : 'bg-amber-50 text-amber-900 border-amber-200'} border p-3 text-sm">
       <p class="font-semibold mb-1"><i class="fas fa-triangle-exclamation"></i> ${r.conflict ? t('conflicts.opposing') : t('conflicts.similar')}</p>
       <ul class="list-disc ps-5 space-y-0.5">
-        ${r.cases.map((k) => html`<li>${t('conflicts.is_opposing')}: <a class="underline" href="#/cases/${k.id}" target="_blank" rel="noopener">${k.reference} · ${k.title}</a> – <strong dir="auto">${k.matched_party}</strong>${k.client_name ? ` (${t('cases.client')}: ${k.client_name})` : ''}</li>`)}
+        ${r.cases.map((k) => html`<li>${t('conflicts.is_opposing')}: <a class="underline" href="#/cases/${k.id}" target="_blank" rel="noopener">${k.reference} · ${k.title}</a>: <strong dir="auto">${k.matched_party}</strong>${k.client_name ? ` (${t('cases.client')}: ${k.client_name})` : ''}</li>`)}
         ${r.clients.map((c) => html`<li>${t('conflicts.existing_client')}: <a class="underline" href="#/clients/${c.id}" target="_blank" rel="noopener">${c.name}</a>${c.reason !== 'name' ? ` (${t(`conflicts.by_${c.reason}`)})` : ''}</li>`)}
       </ul></div>`)
   } catch { render(box, '') }

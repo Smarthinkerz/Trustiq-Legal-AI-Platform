@@ -347,7 +347,7 @@ async function settings(root, { isCurrent, rerender }) {
       <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-semibold">${t('billing.hourly_rates')}</h2><p class="text-xs text-slate-500">${t('billing.hourly_rates_help')}</p></div>
       <ul class="divide-y divide-slate-100">${rates.map((r) => html`<li class="px-5 py-3 flex items-center gap-3">
         <div class="flex-1 min-w-0"><div class="text-sm font-medium truncate">${r.name}</div><div class="text-xs text-slate-500">${t(`role.${r.role}`)}</div></div>
-        <input type="number" class="input w-32" min="0" step="0.001" value="${r.hourly_rate ?? ''}" placeholder="${s.default_hourly_rate ?? ''}" data-change="rate" data-id="${r.id}" aria-label="${t('billing.rate')} – ${r.name}" />
+        <input type="number" class="input w-32" min="0" step="0.001" value="${r.hourly_rate ?? ''}" placeholder="${s.default_hourly_rate ?? ''}" data-change="rate" data-id="${r.id}" aria-label="${t('billing.rate')}: ${r.name}" />
         <span class="text-xs text-slate-500 w-10">${store.me.org.default_currency}</span>
       </li>`)}</ul>
     </section>

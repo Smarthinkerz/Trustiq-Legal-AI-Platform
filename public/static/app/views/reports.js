@@ -167,7 +167,7 @@ export async function reportsView(root, { query, isCurrent }) {
         </table></div>` : html`<p class="text-sm text-slate-500">${t('reports.no_invoices')}</p>`}
         ${r.aging.length ? html`<h3 class="font-semibold text-sm mt-6 mb-2">${t('reports.aging')}</h3>
           <div class="overflow-x-auto"><table class="table text-sm">
-            <thead><tr><th></th><th class="text-end">${t('reports.not_due')}</th><th class="text-end">1–30</th><th class="text-end">31–60</th><th class="text-end">61–90</th><th class="text-end">90+</th></tr></thead>
+            <thead><tr><th></th><th class="text-end">${t('reports.not_due')}</th><th class="text-end">${t('common.range', { from: 1, to: 30 })}</th><th class="text-end">${t('common.range', { from: 31, to: 60 })}</th><th class="text-end">${t('common.range', { from: 61, to: 90 })}</th><th class="text-end">90+</th></tr></thead>
             <tbody>${r.aging.map((a) => html`<tr><td>${a.currency}</td>${['current', 'd30', 'd60', 'd90', 'd90plus'].map((k) => html`<td class="text-end">${fmtMoney(a[k], a.currency)}</td>`)}</tr>`)}</tbody>
           </table></div>` : ''}
       </section>

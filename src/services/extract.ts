@@ -117,7 +117,7 @@ export async function extractWithOcr(
           read++
         } catch (err) {
           opts.log.warn('ocr batch failed', { err, fileName, from: b.from, to: b.to })
-          parts.push(`[Pages ${b.from}–${b.to} could not be read]`)
+          parts.push(`[Pages ${b.from} to ${b.to} could not be read]`)
           lastError = err
         }
         await opts.onProgress?.()

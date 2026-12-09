@@ -34,7 +34,7 @@ describe('Library text read by OCR', () => {
   })
 
   it('lists passages a scan reader was unsure of, and never takes a value from them', async () => {
-    const text = 'صدر الحكم بتاريخ [[?١٢]] رمضان ١٤٤٦ هـ بمبلغ ١٢5٠ ريال.\n[Pages 9–16 could not be read]\nAmount 2,400 OMR'
+    const text = 'صدر الحكم بتاريخ [[?١٢]] رمضان ١٤٤٦ هـ بمبلغ ١٢5٠ ريال.\n[Pages 9 to 16 could not be read]\nAmount 2,400 OMR'
     expect(ocrReviewItems(text).map((x) => x.kind)).toEqual(['unsure', 'mixed_digits', 'unreadable'])
     const r = verifyFields({ d: '2025-03-12', a: 2400 }, { d: '١٢ رمضان ١٤٤٦ هـ', a: '2,400 OMR' }, text, { d: 'date', a: 'number' })
     expect(r.unverified).toEqual(['d'])
