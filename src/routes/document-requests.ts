@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit, auth, requireRole, type AppEnv, type Ctx } from '../context'
-import { badRequest, conflict, notFound, tooMany } from '../lib/errors'
+import { badRequest, conflict, notFound, tooMany, unavailable } from '../lib/errors'
 import { jsonBody, optText, optUuid, queryParams, uuidParam } from '../lib/http'
 import { emailClientPortalUsers, loadDocumentRequest, refreshRequestStatus, requestEmailLines } from '../services/document-requests'
 
@@ -67,9 +67,9 @@ documentRequestsRoutes.post('/', jsonBody(z.object({
   })
   await audit(c, 'document_request.created', 'document_request', id, { items: b.items.length })
   const firm = await firmName(c, org.id)
-  const emailed = await emailClientPortalUsers({ db, mailer, config, log }, org.id, b.client_id, `Documents requested: ${b.title.slice(0, 80)} | ${firm}`,
+  const mail = await emailClientPortalUsers({ db, mailer, config, log }, org.id, b.client_id, `Documents requested: ${b.title.slice(0, 80)} | ${firm}`,
     requestEmailLines(firm, b.title, b.items.map((i) => i.label), { message: b.message, due: b.due_date }))
-  return c.json({ ...(await loadDocumentRequest(db, org.id, id)), portal_users: await portalUserCount(c, org.id, b.client_id), emailed }, 201)
+  return c.json({ ...(await loadDocumentRequest(db, org.id, id)), portal_users: await portalUserCount(c, org.id, b.client_id), emailed: mail.sent, email_failed: mail.failed }, 201)
 })
 
 documentRequestsRoutes.get('/:id', async (c) => {
@@ -106,11 +106,12 @@ documentRequestsRoutes.post('/:id/items/:itemId/review', jsonBody(z.object({ acc
   await audit(c, b.accepted ? 'document_request.item_accepted' : 'document_request.item_returned', 'document_request', id, { item: itemId })
   if (!b.accepted) {
     const firm = await firmName(c, org.id)
-    await emailClientPortalUsers({ db, mailer, config, log }, org.id, item.client_id, `Please upload again: ${item.label.slice(0, 80)} | ${firm}`, [
+    const mail = await emailClientPortalUsers({ db, mailer, config, log }, org.id, item.client_id, `Please upload again: ${item.label.slice(0, 80)} | ${firm}`, [
       `${firm} could not accept the document you uploaded for "${item.label}" (${item.title}).`,
       ...(b.reason ? [`Reason: ${b.reason}`] : []), 'Please sign in to your client portal and upload it again.',
       '', '* * *', '', `لم يتمكن ${firm} من قبول المستند الذي رفعته لـ «${item.label}». يُرجى تسجيل الدخول إلى بوابة العملاء ورفعه مرة أخرى.`
     ])
+    return c.json({ ...(await loadDocumentRequest(db, org.id, id)), emailed: mail.sent, email_failed: mail.failed })
   }
   return c.json(await loadDocumentRequest(db, org.id, id))
 })
@@ -128,15 +129,21 @@ documentRequestsRoutes.post('/:id/remind', async (c) => {
   const missing = data.items.filter((i: any) => i.status === 'pending' || i.status === 'rejected').map((i: any) => i.label)
   if (!missing.length) throw conflict('The client has uploaded everything; review the uploads instead.')
   // Claim the reminder before emailing: two clicks at once send the client one reminder, not two.
-  const claimed = await db.query(
+  const [claimed] = await db.query(
     `UPDATE document_requests SET last_reminded_at = now() WHERE id = $1 AND status = 'open'
-        AND (last_reminded_at IS NULL OR last_reminded_at < now() - make_interval(secs => $2)) RETURNING id`, [id, REMIND_INTERVAL_MS / 1000])
-  if (!claimed.length) throw tooMany('A reminder was sent less than an hour ago.')
+        AND (last_reminded_at IS NULL OR last_reminded_at < now() - make_interval(secs => $2)) RETURNING last_reminded_at::text AS claimed_at`, [id, REMIND_INTERVAL_MS / 1000])
+  if (!claimed) throw tooMany('A reminder was sent less than an hour ago.')
   const firm = await firmName(c, org.id)
-  const emailed = await emailClientPortalUsers({ db, mailer, config, log }, org.id, r.client_id, `Reminder: documents requested | ${firm}`,
+  const mail = await emailClientPortalUsers({ db, mailer, config, log }, org.id, r.client_id, `Reminder: documents requested | ${firm}`,
     requestEmailLines(firm, r.title, missing, { due: r.due_date ? new Date(r.due_date).toISOString().slice(0, 10) : null, reminder: true }))
+  if (mail.failed && !mail.sent) {
+    // Nothing reached the client: give the claim back so the lawyer can try again instead of waiting an hour.
+    // The claim time is compared as text: a JavaScript Date would drop PostgreSQL's microseconds and never match.
+    await db.query('UPDATE document_requests SET last_reminded_at = $2 WHERE id = $1 AND last_reminded_at = $3::timestamptz', [id, r.last_reminded_at ?? null, claimed.claimed_at])
+    throw unavailable('email_failed', 'The reminder could not be emailed because the mail server did not accept it. Please try again in a few minutes.')
+  }
   await audit(c, 'document_request.reminded', 'document_request', id)
-  return c.json({ ok: true, emailed })
+  return c.json({ ok: true, emailed: mail.sent, email_failed: mail.failed })
 })
 
 documentRequestsRoutes.post('/:id/cancel', async (c) => {

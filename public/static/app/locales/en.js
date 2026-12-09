@@ -2578,6 +2578,8 @@ export default {
   'docreq.send': 'Send request',
   'docreq.sent': 'Request sent. The client has been notified.',
   'docreq.sent_no_portal': 'Saved, but the client has no portal access yet. Invite them to the portal so they can upload.',
+  'docreq.sent_email_failed': 'Request saved and shown in the client portal, but the email to the client could not be sent. Use Send reminder to email them again.',
+  'docreq.return_email_failed': 'Document returned, but the email to the client could not be sent. Let the client know to upload it again.',
   'docreq.no_portal': 'This client has no portal access yet. Invite them from the client page so they can upload the documents.',
   'docreq.accept': 'Accept',
   'docreq.return': 'Return',

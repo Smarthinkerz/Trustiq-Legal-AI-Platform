@@ -67,7 +67,9 @@ export function openRequestForm({ clientId, caseId = null, cases = [], onSaved, 
         try {
           const res = await api.post('/api/document-requests', { client_id: clientId, case_id: caseId || d.case_id, title: d.title, due_date: d.due_date, message: d.message, items })
           m.close()
-          toast(res.portal_users ? t('docreq.sent') : t('docreq.sent_no_portal'), res.portal_users ? 'success' : 'error')
+          if (!res.portal_users) toast(t('docreq.sent_no_portal'), 'error')
+          else if (res.email_failed && !res.emailed) toast(t('docreq.sent_email_failed'), 'error')
+          else toast(t('docreq.sent'), 'success')
           onSaved?.()
         } catch (err) { showError(err, form) }
       })
@@ -114,7 +116,11 @@ export async function openRequest(id, { onChange } = {}) {
   }
   const reload = async () => { data = await api.get(`/api/document-requests/${id}`); draw() }
   const review = async (itemId, body) => {
-    try { data = { ...data, ...(await api.post(`/api/document-requests/${id}/items/${itemId}/review`, body)) }; changed = true; draw() } catch (err) { showError(err) }
+    try {
+      const { emailed, email_failed, ...res } = await api.post(`/api/document-requests/${id}/items/${itemId}/review`, body)
+      data = { ...data, ...res }; changed = true; draw()
+      if (email_failed && !emailed) toast(t('docreq.return_email_failed'), 'error')
+    } catch (err) { showError(err) }
   }
   m.el.addEventListener('click', async (e) => {
     const el = e.target.closest('[data-action]')
