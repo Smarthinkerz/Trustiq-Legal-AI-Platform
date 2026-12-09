@@ -147,7 +147,7 @@ function openReceiveForm({ clientId, caseId, cases }, done) {
 function openMoveForm(o, action, done) {
   const needsParty = action === 'lodged'
   const m = modal({
-    title: `${t(`orig.m_${action}`)} – ${o.receipt}`,
+    title: `${t(`orig.m_${action}`)}: ${o.receipt}`,
     body: html`<form data-form="save" class="space-y-4" novalidate>
       <p class="text-sm" dir="auto">${o.description}</p>
       <div class="grid sm:grid-cols-2 gap-4">

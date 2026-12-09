@@ -410,7 +410,7 @@ const relationLine = (r) => {
     <span dir="auto"><span class="text-slate-500">${t(key)}</span>
       ${r.direction === 'out' && r.from_article ? html`<span class="text-xs text-slate-500">(${t('library.article_n', { n: r.from_article })})</span> ` : ''}
       <a class="text-brand-700 hover:underline" href="#/library/${r.id}">${r.title}${r.number ? ` (${r.number})` : ''}</a>
-      ${r.to_article ? html` <span class="text-xs text-slate-500">– ${t('library.article_n', { n: r.to_article })}</span>` : ''}
+      ${r.to_article ? html` <span class="text-xs text-slate-500">· ${t('library.article_n', { n: r.to_article })}</span>` : ''}
       ${r.effective_on ? html` <span class="text-xs text-slate-500">· ${t('library.from_date', { date: fmtDate(r.effective_on) })}</span>` : ''}</span>
   </li>`
 }

@@ -100,7 +100,7 @@ export function logDisclosure(rows: any[], opts: { lang: 'en' | 'ar'; firm: stri
   rows.forEach((r, i) => {
     const v = r.verification as Verification | null
     out.push('')
-    out.push(`${i + 1}. ${featureName(r.feature, opts.lang)} – ${at(r.created_at)}${r.user_name ? ` – ${r.user_name}` : ''}`)
+    out.push(`${i + 1}. ${featureName(r.feature, opts.lang)} · ${at(r.created_at)}${r.user_name ? ` · ${r.user_name}` : ''}`)
     if (r.model) out.push(`   ${ar ? 'النموذج' : 'Model'}: ${r.model}`)
     if (r.jurisdiction || r.as_of) out.push(`   ${ar ? 'الاختصاص والتاريخ المعني' : 'Jurisdiction and relevant date'}: ${[r.jurisdiction, r.as_of].filter(Boolean).join(', ')}`)
     if (r.prompt_excerpt) out.push(`   ${ar ? 'الطلب' : 'Request'}: ${String(r.prompt_excerpt).replace(/\s+/g, ' ').slice(0, 300)}`)
@@ -111,7 +111,7 @@ export function logDisclosure(rows: any[], opts: { lang: 'en' | 'ar'; firm: stri
     out.push(`   ${ar ? 'نتيجة الفحص الآلي' : 'Automatic check'}: ${v ? STATUS_NAMES[v.status]?.[opts.lang] ?? v.status : (ar ? 'لم يُفحص' : 'not checked')}${counts}`)
     for (const c of (v?.checks ?? []).filter((x) => x.severity !== 'info')) out.push(`     - ${c.severity.toUpperCase()}: ${c.detail}`)
     out.push(r.reviewed_at
-      ? `   ${ar ? 'تحقق المحامي' : 'Lawyer verification'}: ${r.reviewed_by_name ?? ''}, ${at(r.reviewed_at)}${r.review_note ? ` – ${r.review_note}` : ''}`
+      ? `   ${ar ? 'تحقق المحامي' : 'Lawyer verification'}: ${r.reviewed_by_name ?? ''}, ${at(r.reviewed_at)}${r.review_note ? ` · ${r.review_note}` : ''}`
       : `   ${ar ? 'تحقق المحامي' : 'Lawyer verification'}: ${ar ? 'لم يُسجل بعد' : 'not yet recorded'}`)
     out.push(`   SHA-256: ${r.output_sha256}`)
   })

@@ -4,7 +4,7 @@ import { t } from '../i18n.js'
 import { debounce } from '../ui.js'
 
 const SOURCES = {
-  client_id: { url: '/api/clients', label: (c) => c.name + (c.name_ar ? ` – ${c.name_ar}` : ''), empty: () => t('pickers.no_client') },
+  client_id: { url: '/api/clients', label: (c) => c.name + (c.name_ar ? ` · ${c.name_ar}` : ''), empty: () => t('pickers.no_client') },
   case_id: { url: '/api/cases', label: (k) => `${k.reference} · ${k.title}`, empty: () => t('pickers.no_case') }
 }
 

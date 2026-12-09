@@ -25,6 +25,13 @@ describe('public copy', () => {
     expect(bad).toEqual([])
   })
 
+  it('the Arabic app strings have no dash characters', async () => {
+    const ar: Record<string, string> = (await import('../public/static/app/locales/ar.js' as string)).default
+    // Subscription payment messages are payments adjacent and wait for approval.
+    const bad = Object.entries(ar).filter(([k, v]) => DASH.test(v) && v !== '—' && !k.startsWith('subscription.'))
+    expect(bad).toEqual([])
+  })
+
   it('the landing pages have no dash characters, and the English one uses American spelling', async () => {
     for (const path of ['/', '/ar']) {
       const res = await ctx.app.request(path)
@@ -79,11 +86,14 @@ describe('public copy', () => {
       'src/services/experts.ts', 'src/services/leases.ts', 'src/services/cheques.ts', 'src/services/originals.ts', 'src/services/roll.ts',
       'src/services/jobs.ts', 'src/services/google-calendar.ts', 'src/services/corporate.ts', 'src/routes/closing.ts', 'src/routes/hearing-prep.ts',
       'src/routes/poa.ts', 'src/routes/client-updates.ts', 'src/routes/firm-site.ts', 'src/services/arbitration.ts', 'src/services/resolutions.ts',
-      'src/services/time-capture.ts'
+      'src/services/time-capture.ts',
+      // Case briefs, the AI log export and law import messages.
+      'src/services/case-brief.ts', 'src/services/ai-log.ts', 'src/services/library-import.ts'
     ]
     for (const f of files) {
       // A lone '—' is the empty value marker in tables, kept until its replacement is decided.
-      const code = readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/'—'/g, "''")
+      // The HTML entity table in the law importer decodes dashes found on government sites.
+      const code = readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/ndash: '–', mdash: '—'/, '').replace(/'—'/g, "''")
       expect(code.split('\n').filter((l) => DASH.test(l)), f).toEqual([])
     }
   })

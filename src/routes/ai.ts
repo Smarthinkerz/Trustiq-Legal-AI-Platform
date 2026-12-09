@@ -401,7 +401,7 @@ aiRoutes.post('/cases/:id/brief/:briefId/save', async (c) => {
   const content = briefText(b.content, b.language, b.reference, b.title, gulfDate(b.created_at))
   const document = await db.tx(async (q) => {
     const doc = await insertDocument(q, {
-      orgId: org.id, userId: user.id, title: `${ar ? 'ملخص القضية' : 'Case brief'} – ${b.reference}`, docType: 'legal_memo', language: b.language,
+      orgId: org.id, userId: user.id, title: `${ar ? 'ملخص القضية' : 'Case brief'}: ${b.reference}`, docType: 'legal_memo', language: b.language,
       jurisdiction: b.jurisdiction, source: 'ai', content, caseId: id, clientId: b.client_id
     })
     await q.query('UPDATE case_briefs SET document_id = $2 WHERE id = $1', [briefId, doc.id])
