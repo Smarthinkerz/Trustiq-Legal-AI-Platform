@@ -61,14 +61,14 @@ export function fmtHijri(v) {
   return hijriFormat('long').format(new Date(dayOf(v) + 'T00:00:00Z'))
 }
 
-// The Hijri month(s) covering a range of days, e.g. "Rabiʻ II – Jumada I 1448 AH".
+// The Hijri month(s) covering a range of days, e.g. "Rabiʻ II to Jumada I 1448 AH".
 export function fmtHijriMonths(fromDay, toDay) {
   const f = hijriFormat('long')
   const part = (d, type) => f.formatToParts(new Date(d + 'T00:00:00Z')).find((p) => p.type === type)?.value
   const a = { m: part(fromDay, 'month'), y: part(fromDay, 'year') }, b = { m: part(toDay, 'month'), y: part(toDay, 'year') }
   const era = part(toDay, 'era') ?? ''
   if (a.m === b.m && a.y === b.y) return `${b.m} ${b.y} ${era}`.trim()
-  return `${a.m}${a.y !== b.y ? ` ${a.y}` : ''} – ${b.m} ${b.y} ${era}`.trim()
+  return t('common.range', { from: `${a.m}${a.y !== b.y ? ` ${a.y}` : ''}`, to: `${b.m} ${b.y} ${era}`.trim() })
 }
 
 // Day of the Hijri month, for calendar grids.

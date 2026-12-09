@@ -35,6 +35,7 @@ export default {
   'common.no_results': 'لا توجد نتائج مطابقة',
   'common.try_other_filters': 'جرّب بحثاً أو تصفية مختلفة.',
   'common.page_of': 'صفحة {page} من {pages} · الإجمالي {total}',
+  'common.range': '{from} إلى {to}',
   'common.unlimited': 'غير محدود',
   'common.copy': 'نسخ',
   'common.copied': 'تم النسخ',

@@ -455,7 +455,7 @@ export async function librarySourceView(root, { params, query, isCurrent, rerend
       ${versions.length > 1 ? html`<div class="px-5 py-3 border-t border-slate-100">
         <p class="text-xs font-semibold text-slate-500 mb-1">${t('library.versions')}</p>
         <ol class="text-sm space-y-1">${versions.map((v) => html`<li>${v.id === s.id ? html`<b dir="auto">${v.version_label || v.title}</b>` : html`<a class="text-brand-700 hover:underline" dir="auto" href="#/library/${v.id}">${v.version_label || v.title}</a>`}
-          <span class="text-xs text-slate-500">${v.effective_from ? fmtDate(v.effective_from) : '…'} – ${v.effective_to ? fmtDate(v.effective_to) : t('library.now')}</span></li>`)}</ol></div>` : ''}
+          <span class="text-xs text-slate-500">${t('common.range', { from: v.effective_from ? fmtDate(v.effective_from) : '…', to: v.effective_to ? fmtDate(v.effective_to) : t('library.now') })}</span></li>`)}</ol></div>` : ''}
     </section>` : ''}
     <div class="card">
       <form data-form="find" class="p-4 border-b border-slate-100 flex gap-2">

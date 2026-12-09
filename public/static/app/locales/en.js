@@ -35,6 +35,7 @@ export default {
   'common.no_results': 'No matching results',
   'common.try_other_filters': 'Try a different search or filter.',
   'common.page_of': 'Page {page} of {pages} · {total} total',
+  'common.range': '{from} to {to}',
   'common.unlimited': 'Unlimited',
   'common.copy': 'Copy',
   'common.copied': 'Copied to clipboard',

@@ -77,6 +77,48 @@ describe('public copy', () => {
     expect(help.match(BRITISH)).toBeNull()
   })
 
+  it('date and number ranges read "to" in English and "إلى" in Arabic', async () => {
+    const i18n = await import('../public/static/app/i18n.js' as string)
+    // setLang touches the page; give it a stand-in document.
+    const g = globalThis as any
+    const hadDocument = 'document' in g
+    if (!hadDocument) g.document = { documentElement: {} }
+    try {
+      i18n.setLang('en')
+      const months = i18n.fmtHijriMonths('2026-10-01', '2026-11-15')
+      expect(months).toMatch(/ to /)
+      expect(months).not.toMatch(DASH)
+      expect(i18n.t('common.range', { from: 1, to: 30 })).toBe('1 to 30')
+      i18n.setLang('ar')
+      expect(i18n.t('common.range', { from: 1, to: 30 })).toBe('1 إلى 30')
+      expect(i18n.fmtHijriMonths('2026-10-01', '2026-11-15')).not.toMatch(DASH)
+    } finally {
+      i18n.setLang('en')
+      if (!hadDocument) delete g.document
+    }
+  })
+
+  it('the app screens have no dash characters', async () => {
+    const { readdirSync, readFileSync, statSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
+      const p = join(dir, f)
+      if (statSync(p).isDirectory()) return f === 'locales' ? [] : walk(p)
+      return p.endsWith('.js') ? [p] : []
+    })
+    for (const f of walk('public/static/app')) {
+      const lines = readFileSync(f, 'utf8').split('\n')
+        .filter((l) => !/^\s*\/\//.test(l))
+        // A lone dash is the empty value marker, kept until its replacement is decided.
+        .map((l) => l.replace(/'[–—]'|>[–—]<|`[–—]`/g, ''))
+        // The portal splits server text on its section marker.
+        .map((l) => l.replace('/\\n+—\\n+/', ''))
+        // The firm subscription period line waits for approval (subscriptions).
+        .filter((l) => DASH.test(l) && !(f.endsWith('settings.js') && l.includes("t('firm_sub.period')")))
+      expect(lines, f).toEqual([])
+    }
+  })
+
   it('emails, calendar titles and generated documents have no dash characters', async () => {
     const { readFileSync } = await import('node:fs')
     // Modules whose strings reach clients and firms as email subjects and bodies, calendar entries, file names or document text.
@@ -88,7 +130,9 @@ describe('public copy', () => {
       'src/routes/poa.ts', 'src/routes/client-updates.ts', 'src/routes/firm-site.ts', 'src/services/arbitration.ts', 'src/services/resolutions.ts',
       'src/services/time-capture.ts',
       // Case briefs, the AI log export and law import messages.
-      'src/services/case-brief.ts', 'src/services/ai-log.ts', 'src/services/library-import.ts'
+      'src/services/case-brief.ts', 'src/services/ai-log.ts', 'src/services/library-import.ts',
+      // Unread page markers written into scanned document text.
+      'src/services/extract.ts'
     ]
     for (const f of files) {
       // A lone '—' is the empty value marker in tables, kept until its replacement is decided.
