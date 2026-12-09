@@ -62,7 +62,7 @@ async function assertRefs(db: Queryable, orgId: string, refs: { client_id?: stri
   if (refs.client_id && !(await db.query('SELECT 1 FROM clients WHERE id = $1 AND org_id = $2', [refs.client_id, orgId])).length) {
     throw badRequest('Selected client does not exist.')
   }
-  if (refs.assigned_to && !(await db.query('SELECT 1 FROM users WHERE id = $1 AND org_id = $2 AND deactivated_at IS NULL', [refs.assigned_to, orgId])).length) {
+  if (refs.assigned_to && !(await db.query(`SELECT 1 FROM users WHERE id = $1 AND org_id = $2 AND role <> 'client' AND deactivated_at IS NULL`, [refs.assigned_to, orgId])).length) {
     throw badRequest('Selected team member does not exist.')
   }
 }

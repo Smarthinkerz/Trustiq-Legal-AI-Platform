@@ -21,7 +21,7 @@ const orgRoutes = new Hono<AppEnv>()
 orgRoutes.get('/', async (c) => {
   const { org } = auth(c)
   const { db } = c.get('deps')
-  const [members] = await db.query('SELECT count(*)::int AS n FROM users WHERE org_id = $1 AND deactivated_at IS NULL', [org.id])
+  const [members] = await db.query(`SELECT count(*)::int AS n FROM users WHERE org_id = $1 AND deactivated_at IS NULL AND role <> 'client'`, [org.id])
   return c.json({ org, members: members.n, usage: await usageThisMonth(db, org.id) })
 })
 
@@ -42,11 +42,12 @@ orgRoutes.patch('/', jsonBody(z.object({
 
 // ---- Members ----
 
+// The firm's team. Client portal logins are managed on each client's page, not here.
 orgRoutes.get('/members', async (c) => {
   const { org } = auth(c)
   const items = await c.get('deps').db.query(
     `SELECT id, email, name, role, locale, last_login_at, created_at, deactivated_at FROM users
-      WHERE org_id = $1 ORDER BY deactivated_at NULLS FIRST, name`, [org.id])
+      WHERE org_id = $1 AND role <> 'client' ORDER BY deactivated_at NULLS FIRST, name`, [org.id])
   return c.json({ items, seats: await seatUsage(c.get('deps').db, org.id) })
 })
 
@@ -56,7 +57,7 @@ orgRoutes.patch('/members/:id', jsonBody(z.object({ role: z.enum(['owner', 'admi
   const id = uuidParam(c.req.param('id'), 'Member')
   const { role } = c.req.valid('json')
   const { db } = c.get('deps')
-  const target = await db.one('SELECT id, role FROM users WHERE id = $1 AND org_id = $2 AND deactivated_at IS NULL', [id, org.id])
+  const target = await db.one(`SELECT id, role FROM users WHERE id = $1 AND org_id = $2 AND role <> 'client' AND deactivated_at IS NULL`, [id, org.id])
   if (!target) throw notFound('Member')
   // Only owners can grant or remove the owner role.
   if ((role === 'owner' || target.role === 'owner') && user.role !== 'owner') throw forbidden('Only an owner can change owner access.')
@@ -77,7 +78,7 @@ orgRoutes.delete('/members/:id', async (c) => {
   const id = uuidParam(c.req.param('id'), 'Member')
   if (id === user.id) throw badRequest('You cannot remove yourself.')
   const { db } = c.get('deps')
-  const target = await db.one('SELECT id, role FROM users WHERE id = $1 AND org_id = $2 AND deactivated_at IS NULL', [id, org.id])
+  const target = await db.one(`SELECT id, role FROM users WHERE id = $1 AND org_id = $2 AND role <> 'client' AND deactivated_at IS NULL`, [id, org.id])
   if (!target) throw notFound('Member')
   if (target.role === 'owner' && user.role !== 'owner') throw forbidden('Only an owner can remove another owner.')
   // Deactivate rather than delete so authorship and the audit trail stay intact.
