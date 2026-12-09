@@ -29,20 +29,22 @@ export async function refreshRequestStatus(q: Queryable, requestId: string) {
         AND NOT EXISTS (SELECT 1 FROM document_request_items i WHERE i.request_id = r.id AND i.status <> 'accepted')`, [requestId])
 }
 
-// Emails the client's active portal users. Returns how many were emailed.
+// Emails the client's active portal users. Returns how many were emailed and how many sends failed,
+// so the lawyer is told when the mail server refused or dropped the message instead of being told it went out.
 export async function emailClientPortalUsers(
   deps: { db: Queryable; mailer: Mailer; config: Config; log: Logger },
   orgId: string, clientId: string, subject: string, lines: string[]
 ) {
   const users = await deps.db.query(
     `SELECT email, name FROM users WHERE org_id = $1 AND client_id = $2 AND role = 'client' AND deactivated_at IS NULL AND notify_email`, [orgId, clientId])
-  if (!deps.mailer.configured) return 0
+  if (!deps.mailer.configured) return { sent: 0, failed: 0 }
   let sent = 0
+  let failed = 0
   for (const u of users.slice(0, 10)) {
     const text = [`Dear ${u.name},`, '', ...lines, '', `${deps.config.appUrl}/app#/portal`].join('\n')
-    await deps.mailer.send({ to: u.email, subject, text }).then(() => sent++).catch((err) => deps.log.warn('document request email failed', { err }))
+    await deps.mailer.send({ to: u.email, subject, text }).then(() => sent++).catch((err) => { failed++; deps.log.warn('document request email failed', { err }) })
   }
-  return sent
+  return { sent, failed }
 }
 
 export const requestEmailLines = (firm: string, title: string, labels: string[], o: { message?: string | null; due?: string | null; reminder?: boolean }) => [

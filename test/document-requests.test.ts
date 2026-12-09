@@ -136,3 +136,50 @@ describe('document requests', () => {
     expect((await c.post('/api/document-requests', { client_id: clientId, case_id: other.caseId, title: 'Bad', items: [{ label: 'x' }] })).status).toBe(400)
   })
 })
+
+describe('document request emails when the mail server fails', () => {
+  // Fails every send to one address while the test body runs, then restores the shared fake mailer.
+  async function withMailDown<T>(to: string, fn: () => Promise<T>) {
+    const send = ctx.mailer.send
+    ctx.mailer.send = async (m) => { if (m.to === to) throw Object.assign(new Error('smtp ECONNECTION'), { code: 'ECONNECTION' }); return send(m) }
+    try { return await fn() } finally { ctx.mailer.send = send }
+  }
+
+  it('tells the lawyer when the new request email could not be sent', async () => {
+    const { c, email, clientId } = await firmWithPortalClient()
+    const r = await withMailDown(email, () => c.post('/api/document-requests', { client_id: clientId, title: 'Bank letters', items: [{ label: 'Bank letter' }] }))
+    expect(r.status).toBe(201)
+    expect(r.data.portal_users).toBe(1)
+    expect(r.data.emailed).toBe(0)
+    expect(r.data.email_failed).toBe(1)
+  })
+
+  it('lets the lawyer send the reminder again when the mail server was down', async () => {
+    const { c, email, clientId } = await firmWithPortalClient()
+    const r = await c.post('/api/document-requests', { client_id: clientId, title: 'Payroll records', items: [{ label: 'Payroll sheet' }] })
+    const id = r.data.request.id
+    const failed = await withMailDown(email, () => c.post(`/api/document-requests/${id}/remind`))
+    expect(failed.status).toBe(503)
+    expect(failed.data.error.code).toBe('email_failed')
+
+    // The mail server is back: the reminder goes out now, not an hour later, and only once.
+    const sent = await c.post(`/api/document-requests/${id}/remind`)
+    expect(sent.status).toBe(200)
+    expect(sent.data.emailed).toBe(1)
+    expect(ctx.mails.filter((m) => m.to === email && m.subject.startsWith('Reminder: documents requested'))).toHaveLength(1)
+    expect((await c.post(`/api/document-requests/${id}/remind`)).status).toBe(429)
+  })
+
+  it('tells the lawyer when the email asking for a new upload could not be sent', async () => {
+    const { c, portal, email, clientId } = await firmWithPortalClient()
+    const r = await c.post('/api/document-requests', { client_id: clientId, title: 'Identity', items: [{ label: 'Passport copy' }] })
+    const id = r.data.request.id
+    const itemId = r.data.items[0].id
+    expect((await upload(portal, `/api/portal/document-requests/${id}/items/${itemId}`, PNG, 'p.png')).status).toBe(201)
+    const back = await withMailDown(email, () => c.post(`/api/document-requests/${id}/items/${itemId}/review`, { accepted: false, reason: 'Blurred' }))
+    expect(back.status).toBe(200)
+    expect(back.data.items[0].status).toBe('rejected')
+    expect(back.data.emailed).toBe(0)
+    expect(back.data.email_failed).toBe(1)
+  })
+})
