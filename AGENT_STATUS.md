@@ -2,7 +2,47 @@
 
 ## Run 2026-12-09 (third run of the day, Muscat, UTC+4)
 - Started: 2026-12-09 17:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-09 17:45 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (latest runs on main end in failure with no job started). Verified locally instead.
+- Baseline on main 54d9290: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps). No lint script in the repo.
+- Security theme (next step 4 of the last run): rate limits and size limits on public, unauthenticated routes, and upload type checks. No gaps found:
+  1. Firm site enquiry form: 64 KB body limit, same site check, per IP and per firm limits, honeypot field. Firm site chatbot: 32 KB, same site, per IP and per firm limits, falls back without AI when over the firm's limit.
+  2. Landing assistant (/help/chat): 32 KB, origin check, 20 per IP per 10 minutes, 3000 a day overall. Firm signup request (/firms/request): 16 KB, origin check, 10 per IP an hour.
+  3. Signing links (/sign): 512 KB on submit, separate view and submit limits per IP. Invoice pay page: 16 KB. Webhooks: 256 KB and a webhook limiter.
+  4. Auth: register, login, MFA, forgot and reset password, accept invite, 2FA and change password each use the auth limiter (20 per 15 minutes per IP and action); account lockout after failed logins; demo access codes pause after failures. All /api routes share 600 per minute per IP plus a 3 MB JSON limit (uploads, audio and media have their own sizes).
+  5. Uploads: documents, portal uploads and library sources detect the file type from its bytes (PDF, DOCX, images, text) and store the detected type, not the browser's; logos accept PNG, JPEG or WebP only with a byte check; blog media is sniffed. Files are served with nosniff and attachment disposition.
+- Copy theme (next step 3): en and em dashes in numeric and date ranges, plus the remaining separators in app screens. Fixed (#182).
+
+### Fixed and merged (merge commit, code only)
+- #182 Show ranges with "to" and drop the last dash separators in app screens. New locale key common.range ("{from} to {to}", Arabic "{from} إلى {to}") used by the Hijri month range in the calendar header, receivables aging columns and law version dates; office hours placeholders read "Sun to Thu, 8:00 to 16:00"; unread page markers in scanned text read "Pages 9 to 16" (the OCR review list still recognizes older markers). Separators in the calendar overdue list, website timeline and lead to case title, client conflict line, case brief owner, AI review note and the rate input label now use a colon or middle dot. test/public-copy.test.ts now checks the range helper in both languages and every app screen module; the three new checks fail on old main and pass with the fix.
+- Verification (CI could not run), in a clean worktree of the PR branch: typecheck clean; PGlite 115 files, 536 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 115 files, 554 of 554 passed. Main is now f16380b, tree identical to the tested tree. No outbound requests in tests.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (the proxy gets a 502 connecting: host down or no public DNS record). Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- Renewal reminders and price notices lose their email for good when the mail server fails. Approve the same retry fix used for the digest (subscription emails, so not made).
+- Dashes still left on purpose, waiting for approval: the firm subscription period line in Settings (would use the new "to" range, subscriptions), the Arabic subscription payment messages, invoice and receipt text (tap.ts receipt email, invoice Word export, invoice email subject, time and expense invoice lines), the client funds case label, and the lone empty value marker in tables. AI prompt text that customers do not see also keeps its dashes.
+- All other open items from the 2026-12-06 fourth run still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, empty value marker, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked, npm run build first): PGlite full suite, then PostgreSQL 16 (/usr/lib/postgresql/16/bin; initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start with pg_ctl -o '-p 5433 -k /var/tmp', createdb -h /var/tmp -p 5433 -U trustiq trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). About 8 and 6 minutes. Do not edit files in a checkout while a suite runs in it.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, the reports aging table and calendar Hijri header in both languages, plus the flows listed in earlier runs.
+3. Next audit theme: authorization inside firms. Check that staff and lawyer roles cannot reach owner or admin only actions (team, API keys, branding, data export, deletion requests) through every route and the /api/v1 equivalents, and that read only API keys cannot write. Add tests for any gap.
+4. Then: CSV exports for formula injection (cells starting with =, +, -, @) across the registers (KYC, judgments, notices, leases, cheques, arbitration, onboarding).
+5. If Fathi approves, apply the retry fix to renewal reminders and price notices, and the remaining subscription and invoice dash changes.
+6. Apply Fathi's answers on the open questions once given.
+7. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-09 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-09 11:21 Muscat
