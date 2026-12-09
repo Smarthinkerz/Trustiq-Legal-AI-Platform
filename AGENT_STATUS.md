@@ -2,7 +2,48 @@
 
 ## Run 2026-12-09 (second run of the day, Muscat, UTC+4)
 - Started: 2026-12-09 11:21 Muscat
-- State: RUNNING
+- Finished: 2026-12-09 11:41 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions: still locked by the account billing issue (latest runs on main end in failure with no job started). Verified locally instead.
+- Baseline on main 3a186ea: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps). No lint script in the repo.
+- Audit theme (next steps 3 and 4 of the last run): library embedding backfill, library import worker, WhatsApp case update sends; then a scan of customer facing copy for dash characters.
+  1. Library embedding backfill: one passage the provider permanently refuses blocked every later passage from hybrid search; a reply with fewer vectors than passages could save an empty vector and mark the passage done. Fixed (#180).
+  2. Library import worker: safe. Stuck items are requeued after 15 minutes and failed after 3 attempts; failed imports show a reason and have retry routes.
+  3. WhatsApp case update notices: safe. Each send is claimed with a unique row, failures are recorded and shown on the update (whatsapp_status).
+  4. Copy: 16 Arabic app strings, case brief documents, the AI log export, two law import messages and several browser separators still used en or em dashes. Fixed (#181).
+  5. Still with dashes, left on purpose: subscription payment messages (Arabic), invoice and receipt text, the lone empty value marker, numeric and date ranges (aging buckets 1 to 30, Hijri month ranges, library version date range, office hours placeholder), and AI prompt text that customers do not see.
+
+### Fixed and merged (merge commit, code only)
+- #180 Skip a library passage the embedding provider refuses. A batch refused with a 4xx (not 408 or 429) is embedded one by one and only the refused passage is set aside (in memory per database and model, tried again after a restart; no migration). 429, 5xx and network errors still stop the run for a later retry. The embedding service reports the HTTP status and rejects a short reply. New test/embedding-backfill.test.ts (fake provider).
+- #181 Remove dash separators from Arabic strings, case briefs and import messages (copy only). test/public-copy.test.ts now checks the Arabic locale (except subscription.* keys) and the case brief, AI log and law import modules.
+- Every new test fails on old main and passes with its fix. All tests use fakes; no outbound requests.
+- Verification (CI could not run), on the combined tree: typecheck clean; PGlite 115 files, 534 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 115 files, 552 of 552 passed. Main is now 54d9290, tree identical to the tested tree.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (the egress proxy cannot connect: host down or no public DNS record). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- #112 Subscription access tests (tests only). Left for Fathi because it covers checkout routes.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Merge #112 if happy (tests only, no payment code change).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- Renewal reminders and price notices lose their email for good when the mail server fails. Approve the same retry fix used for the digest (subscription emails, so not made).
+- New: the Arabic subscription messages (payment received, payment failed) still contain a dash. Approve a copy only change if wanted (payments adjacent).
+- All other open items from the 2026-12-06 fourth run still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, empty value marker, dash separators in invoice and charge text, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked, npm run build first): PGlite full suite, then PostgreSQL 16 (/usr/lib/postgresql/16/bin; initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start with pg_ctl -o '-p 5433 -k /var/tmp', createdb -h /var/tmp -p 5433 -U trustiq trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). About 7 and 5 minutes. Do not switch branches in a checkout while a suite runs in it.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, a law library question with hybrid retrieval, a case brief export, plus the flows listed in earlier runs.
+3. Numeric and date ranges in customer copy (aging buckets, Hijri month range in i18n.js, library version dates, office hours placeholder): replace the en dash with a word ("to" / "إلى") through locale keys, with a browser view test.
+4. Next audit theme: rate limits and input size limits on public, unauthenticated routes (firm site enquiry form, landing assistant chat, signing links, portal invites), and file upload type checks.
+5. If Fathi approves, apply the retry fix to renewal reminders and price notices.
+6. Apply Fathi's answers on the open questions once given.
+7. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-09 (first run of the day, Muscat, UTC+4)
 - Started: 2026-12-09 05:21 Muscat
