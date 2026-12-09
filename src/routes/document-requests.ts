@@ -131,14 +131,15 @@ documentRequestsRoutes.post('/:id/remind', async (c) => {
   // Claim the reminder before emailing: two clicks at once send the client one reminder, not two.
   const [claimed] = await db.query(
     `UPDATE document_requests SET last_reminded_at = now() WHERE id = $1 AND status = 'open'
-        AND (last_reminded_at IS NULL OR last_reminded_at < now() - make_interval(secs => $2)) RETURNING last_reminded_at`, [id, REMIND_INTERVAL_MS / 1000])
+        AND (last_reminded_at IS NULL OR last_reminded_at < now() - make_interval(secs => $2)) RETURNING last_reminded_at::text AS claimed_at`, [id, REMIND_INTERVAL_MS / 1000])
   if (!claimed) throw tooMany('A reminder was sent less than an hour ago.')
   const firm = await firmName(c, org.id)
   const mail = await emailClientPortalUsers({ db, mailer, config, log }, org.id, r.client_id, `Reminder: documents requested | ${firm}`,
     requestEmailLines(firm, r.title, missing, { due: r.due_date ? new Date(r.due_date).toISOString().slice(0, 10) : null, reminder: true }))
   if (mail.failed && !mail.sent) {
     // Nothing reached the client: give the claim back so the lawyer can try again instead of waiting an hour.
-    await db.query('UPDATE document_requests SET last_reminded_at = $2 WHERE id = $1 AND last_reminded_at = $3', [id, r.last_reminded_at ?? null, claimed.last_reminded_at])
+    // The claim time is compared as text: a JavaScript Date would drop PostgreSQL's microseconds and never match.
+    await db.query('UPDATE document_requests SET last_reminded_at = $2 WHERE id = $1 AND last_reminded_at = $3::timestamptz', [id, r.last_reminded_at ?? null, claimed.claimed_at])
     throw unavailable('email_failed', 'The reminder could not be emailed because the mail server did not accept it. Please try again in a few minutes.')
   }
   await audit(c, 'document_request.reminded', 'document_request', id)
