@@ -10,6 +10,8 @@ function fakeGoogle() {
   const requests: { method: string; url: string; body?: any }[] = []
   let n = 0
   let refreshFails = false
+  // Calendars whose API calls fail as if Google were having an outage.
+  const down = new Set<string>()
   const idToken = (email: string) => `x.${Buffer.from(JSON.stringify({ email })).toString('base64url')}.y`
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
   const fakeFetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
@@ -32,6 +34,7 @@ function fakeGoogle() {
     if (!m) return json(404, { error: { message: 'unknown' } })
     const calId = m[1] && decodeURIComponent(m[1])
     const evId = m[2] && decodeURIComponent(m[2])
+    if (calId && down.has(calId)) return json(503, { error: { message: 'Backend Error' } })
     if (!calId && method === 'POST') { const id = `cal-${++n}`; calendars.set(id, new Map()); return json(200, { id, summary: body.summary }) }
     const cal = calId ? calendars.get(calId) : undefined
     if (!cal) return json(404, { error: { message: 'Not Found' } })
@@ -45,7 +48,7 @@ function fakeGoogle() {
     if (method === 'DELETE') { cal.delete(evId!); return new Response(null, { status: 204 }) }
     return json(200, cal.get(evId!))
   }) as typeof globalThis.fetch
-  return { calendars, requests, fetch: fakeFetch, setRefreshFails: (v: boolean) => { refreshFails = v } }
+  return { calendars, requests, down, fetch: fakeFetch, setRefreshFails: (v: boolean) => { refreshFails = v } }
 }
 
 const google = fakeGoogle()
@@ -167,6 +170,49 @@ describe('Google Calendar sync', () => {
     await ctx.db.query('UPDATE calendar_connections SET needs_sync = false, last_synced_at = now() WHERE user_id = $1', [userId])
     await c.post('/api/events', { title: 'Client meeting', starts_at: day(1) })
     expect((await ctx.db.one('SELECT needs_sync FROM calendar_connections WHERE user_id = $1', [userId]))!.needs_sync).toBe(true)
+  })
+
+  it('retries a change that failed to reach Google on the next run, not at the hourly refresh', async () => {
+    const { c } = await registered(ctx.app)
+    await connect(c)
+    const userId = (await c.get('/api/auth/me')).data.user.id
+    const calId = (await c.get('/api/integrations/google')).data.connection.calendar_id
+    await ctx.db.query('UPDATE calendar_connections SET needs_sync = false, last_synced_at = now() WHERE user_id = $1', [userId])
+    await c.post('/api/events', { title: 'Expert site visit', starts_at: day(4) })
+    google.down.add(calId)
+    try {
+      await runCalendarSync({ db: ctx.db, config: ctx.config, log: ctx.log, fetch: google.fetch })
+      expect((await c.get('/api/integrations/google')).data.connection.last_error).toBeTruthy()
+    } finally {
+      google.down.delete(calId)
+    }
+    await runCalendarSync({ db: ctx.db, config: ctx.config, log: ctx.log, fetch: google.fetch })
+    expect([...google.calendars.get(calId)!.values()].map((e) => e.summary)).toContain('Expert site visit')
+    expect((await c.get('/api/integrations/google')).data.connection.last_error).toBeNull()
+  })
+
+  it('tries a failing connection once per run so other calendars still sync', async () => {
+    const healthy = await registered(ctx.app)
+    await connect(healthy.c)
+    const healthyId = (await healthy.c.get('/api/auth/me')).data.user.id
+    const broken = await registered(ctx.app)
+    await connect(broken.c)
+    const brokenId = (await broken.c.get('/api/auth/me')).data.user.id
+    const brokenCal = (await broken.c.get('/api/integrations/google')).data.connection.calendar_id
+    // The broken connection has never synced, so it sorts first; the healthy one is due its hourly refresh.
+    await ctx.db.query('UPDATE calendar_connections SET needs_sync = false, last_synced_at = NULL WHERE user_id = $1', [brokenId])
+    await ctx.db.query(`UPDATE calendar_connections SET needs_sync = false, last_synced_at = now() - interval '2 hours' WHERE user_id = $1`, [healthyId])
+    google.down.add(brokenCal)
+    try {
+      const before = google.requests.length
+      await runCalendarSync({ db: ctx.db, config: ctx.config, log: ctx.log, fetch: google.fetch })
+      const brokenCalls = google.requests.slice(before).filter((r) => r.url.includes(encodeURIComponent(brokenCal)))
+      expect(brokenCalls).toHaveLength(1)
+      const fresh = await ctx.db.one(`SELECT last_synced_at > now() - interval '1 minute' AS fresh FROM calendar_connections WHERE user_id = $1`, [healthyId])
+      expect(fresh!.fresh).toBe(true)
+    } finally {
+      google.down.delete(brokenCal)
+    }
   })
 
   it('rejects a forged or missing state and a consent without calendar access', async () => {
