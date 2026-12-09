@@ -194,12 +194,13 @@ clientsRoutes.post('/:id/messages', jsonBody(z.object({ body: z.string().trim().
   const { db, mailer, config, log } = c.get('deps')
   if (!(await db.query('SELECT 1 FROM clients WHERE id = $1 AND org_id = $2', [id, org.id])).length) throw notFound('Client')
   if (b.case_id && !(await db.query('SELECT 1 FROM cases WHERE id = $1 AND org_id = $2 AND client_id = $3', [b.case_id, org.id, id])).length) throw badRequest('Selected case does not belong to this client.')
-  const msg = await sendClientMessage({ db, mailer, config, log }, { orgId: org.id, orgName: org.name, clientId: id, caseId: b.case_id, senderId: user.id, body: b.body })
+  const sent = await sendClientMessage({ db, mailer, config, log }, { orgId: org.id, orgName: org.name, clientId: id, caseId: b.case_id, senderId: user.id, body: b.body })
   await audit(c, 'portal.message_sent', 'client', id)
-  return c.json({ message: msg }, 201)
+  return c.json({ message: sent.message, emailed: sent.emailed, email_failed: sent.emailFailed }, 201)
 })
 
 // Posts a firm message to the client's portal thread and emails the client's portal users.
+// Returns the message and how many emails went out or failed, so a mail server outage is not silent.
 export async function sendClientMessage(
   deps: { db: Queryable; mailer: Mailer; config: Config; log: Logger },
   m: { orgId: string; orgName: string; clientId: string; caseId: string | null; senderId: string; body: string }
@@ -208,6 +209,8 @@ export async function sendClientMessage(
   const [msg] = await db.query(
     'INSERT INTO client_messages (org_id, client_id, case_id, sender_id, from_client, body) VALUES ($1, $2, $3, $4, false, $5) RETURNING id, created_at',
     [m.orgId, m.clientId, m.caseId, m.senderId, m.body])
+  let emailed = 0
+  let emailFailed = 0
   if (mailer.configured) {
     const recipients = await db.query(`SELECT email, locale FROM users WHERE org_id = $1 AND client_id = $2 AND deactivated_at IS NULL AND notify_email`, [m.orgId, m.clientId])
     for (const r of recipients) {
@@ -215,10 +218,10 @@ export async function sendClientMessage(
         to: r.email,
         subject: r.locale === 'ar' ? `رسالة جديدة من ${m.orgName}` : `New message from ${m.orgName}`,
         text: (r.locale === 'ar' ? `لديك رسالة جديدة في بوابة الموكلين:\n\n` : `You have a new message in your client portal:\n\n`) + `${m.body.slice(0, 2000)}\n\n${config.appUrl}/app#/portal`
-      }).catch((err) => log.warn('client message email failed', { err }))
+      }).then(() => { emailed++ }, (err) => { emailFailed++; log.warn('client message email failed', { err }) })
     }
   }
-  return msg
+  return { message: msg, emailed, emailFailed }
 }
 
 export default clientsRoutes

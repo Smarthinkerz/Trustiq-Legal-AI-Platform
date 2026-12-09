@@ -187,6 +187,7 @@ clientUpdateRoutes.post('/:id/publish', jsonBody(z.object({ email: z.boolean().d
   Object.assign(u, claimed)
   await caseActivity(db, org.id, k.id, user.id, 'note', `Client update sent: ${u.title}`)
   let emailed = 0
+  let emailFailed = 0
   if (c.req.valid('json').email && mailer.configured) {
     // Portal users get a link to read it there; a client without portal access gets it at the email on file.
     const portalUsers = await db.query(`SELECT email, locale FROM users WHERE org_id = $1 AND client_id = $2 AND role = 'client' AND deactivated_at IS NULL AND notify_email`, [org.id, k.client_id])
@@ -205,17 +206,17 @@ clientUpdateRoutes.post('/:id/publish', jsonBody(z.object({ email: z.boolean().d
             : `${firmName}`)
         })
         emailed++
-      } catch (err) { log.warn('client update email failed', { err }) }
+      } catch (err) { emailFailed++; log.warn('client update email failed', { err }) }
     }
     if (emailed) await db.query('UPDATE case_updates SET emailed = $2 WHERE id = $1', [u.id, emailed])
   }
-  await audit(c, 'case.client_update_published', 'case', k.id, { update: u.id, emailed })
+  await audit(c, 'case.client_update_published', 'case', k.id, { update: u.id, emailed, email_failed: emailFailed })
   let whatsapp: CaseUpdateWa | null = null
   if (c.req.valid('json').whatsapp && k.has_portal) {
     whatsapp = await sendCaseUpdateWhatsApp(c.get('deps'), { orgId: org.id, clientId: k.client_id, updateId: u.id, caseId: k.id, reference: k.reference, title: u.title })
   }
   if (whatsapp === 'sent' || whatsapp === 'failed') await audit(c, 'case.client_update_whatsapp', 'case', k.id, { update: u.id, status: whatsapp })
-  return c.json({ update: await loadUpdate(db, org.id, u.id), emailed, whatsapp, has_portal: k.has_portal })
+  return c.json({ update: await loadUpdate(db, org.id, u.id), emailed, email_failed: emailFailed, whatsapp, has_portal: k.has_portal })
 })
 
 export default clientUpdateRoutes

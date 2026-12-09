@@ -123,6 +123,7 @@ function openEditor(kase, u, d, done) {
           const r = await api.post(`/api/client-updates/${saved.id}/publish`, { email: !!form.elements.email.checked, whatsapp: !!form.elements.whatsapp?.checked, reviewed: !!form.elements.reviewed?.checked })
           m.close()
           toast(r.emailed ? t('cu.sent_emailed', { n: r.emailed }) : t('cu.sent_portal'))
+          if (r.email_failed) toast(t('cu.email_failed', { n: r.email_failed }), 'error')
           if (r.whatsapp === 'sent') toast(t('cu.wa_sent'))
           if (r.whatsapp === 'failed') toast(t('cu.wa_failed'), 'error')
           done()
