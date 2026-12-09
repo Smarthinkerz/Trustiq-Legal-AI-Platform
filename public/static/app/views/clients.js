@@ -239,8 +239,9 @@ export async function clientDetailView(root, { params, isCurrent, rerender }) {
     forms: {
       message: (form) => busy(submitButton(form), async () => {
         try {
-          await api.post(`/api/clients/${c.id}/messages`, { body: form.elements.body.value.trim() })
+          const sent = await api.post(`/api/clients/${c.id}/messages`, { body: form.elements.body.value.trim() })
           form.elements.body.value = ''
+          if (sent.email_failed && !sent.emailed) toast(t('clients.message_email_failed'), 'error')
           const fresh = await api.get(`/api/clients/${c.id}/messages`)
           render(thread, messageThread(fresh.items, { mineIsClient: false }))
           thread.scrollTop = thread.scrollHeight
