@@ -228,7 +228,7 @@ export function createSafeWebFetch(config: Pick<Config, 'libraryImportExtraCa'>)
       try {
         return await go(repair.agent)
       } catch (retryErr) {
-        throw new ImportError(`${describeFailure(failureCode(retryErr), host)} Repair attempt: ${repair.note} — still not trusted. An administrator can add the top issuer's certificate in LIBRARY_IMPORT_EXTRA_CA.`)
+        throw new ImportError(`${describeFailure(failureCode(retryErr), host)} Repair attempt: ${repair.note}. The certificate is still not trusted. An administrator can add the top issuer's certificate in LIBRARY_IMPORT_EXTRA_CA.`)
       }
     }
   }
@@ -457,7 +457,7 @@ function importNote(url: string, ocr: boolean): string {
   const host = new URL(url).hostname.replace(/^www\./, '')
   const official = /(^|\.)gov\.[a-z]{2}$/i.test(host)
   const from = official ? 'Imported automatically from the official source.' : `Imported automatically from ${host} (not an official source; check against the Official Gazette).`
-  return ocr ? `${from} Text read from a scan (OCR) – please spot-check.` : from
+  return ocr ? `${from} Text read from a scan (OCR). Please check it against the original.` : from
 }
 
 async function processImport(deps: ImportDeps, row: ImportRow): Promise<{ status: 'done' | 'skipped'; sourceId: string | null; detail: string | null }> {

@@ -55,7 +55,7 @@ describe('AI case brief', () => {
     const doc = await c.get(`/api/documents/${saved.data.document.id}`)
     expect(doc.data.document).toMatchObject({ case_id: id, source: 'ai', doc_type: 'legal_memo' })
     expect(doc.data.document.content).toContain('Next steps')
-    expect(doc.data.document.content).toContain('• File reply memorandum (2026-10-20) – Test')
+    expect(doc.data.document.content).toContain('• File reply memorandum (2026-10-20), Test')
     // Saving twice returns the same document.
     expect((await c.post(`/api/ai/cases/${id}/brief/${r.data.brief.id}/save`)).data.document.id).toBe(saved.data.document.id)
 

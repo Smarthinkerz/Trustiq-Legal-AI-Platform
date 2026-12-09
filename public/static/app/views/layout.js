@@ -51,7 +51,7 @@ function trialBanner() {
   const { org } = store.me
   if (org.plan !== 'trial' || !org.trial_ends_at) return ''
   const days = Math.ceil((new Date(org.trial_ends_at).getTime() - Date.now()) / 86400000)
-  const mail = `mailto:${store.me.sales_email}?subject=${encodeURIComponent('TrustiqLegal plan – ' + org.name)}`
+  const mail = `mailto:${store.me.sales_email}?subject=${encodeURIComponent('TrustiqLegal plan: ' + org.name)}`
   if (org.trial_expired) {
     return html`<div class="bg-red-600 text-white text-sm px-4 py-2 flex flex-wrap items-center justify-center gap-3">
       <span><i class="fas fa-lock"></i> ${t('trial.expired')}</span>
@@ -172,7 +172,7 @@ function wireGlobalSearch() {
       const total = r.clients.length + r.cases.length + r.documents.length + r.tasks.length + r.library.length
       render(box, total ? html`
         ${group('nav.cases', 'fa-folder-open', r.cases, (i) => `/cases/${i.id}`, (i) => `${i.reference} · ${i.title}`)}
-        ${group('nav.clients', 'fa-address-book', r.clients, (i) => `/clients/${i.id}`, (i) => i.name + (i.name_ar ? ` – ${i.name_ar}` : ''))}
+        ${group('nav.clients', 'fa-address-book', r.clients, (i) => `/clients/${i.id}`, (i) => i.name + (i.name_ar ? ` · ${i.name_ar}` : ''))}
         ${group('nav.documents', 'fa-file-lines', r.documents, (i) => `/documents/${i.id}`, (i) => i.title)}
         ${group('nav.tasks', 'fa-list-check', r.tasks, (i) => (i.case_id ? `/cases/${i.case_id}` : '/tasks'), (i) => i.title)}
         ${group('nav.library', 'fa-book-open', r.library, (i) => `/library/${i.id}`, (i) => i.title + (i.number ? ` (${i.number})` : ''))}`

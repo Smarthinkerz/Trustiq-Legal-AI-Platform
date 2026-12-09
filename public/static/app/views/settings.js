@@ -488,7 +488,7 @@ async function plan(root, { isCurrent, query }) {
   const { plan: p, usage, org } = me
   const plans = store.ref.plans
   const online = sub.online_payments && canManageTeam()
-  const mail = (planName) => `mailto:${me.sales_email}?subject=${encodeURIComponent(`TrustiqLegal ${planName} – ${org.name}`)}`
+  const mail = (planName) => `mailto:${me.sales_email}?subject=${encodeURIComponent(`TrustiqLegal ${planName}: ${org.name}`)}`
   const limit = (n) => (n == null ? t('common.unlimited') : fmtNumber(n))
   const row = (label, used, max) => html`<tr><td>${label}</td><td class="font-semibold">${fmtNumber(used)}</td><td>${limit(max)}</td></tr>`
   const result = query.get('payment')

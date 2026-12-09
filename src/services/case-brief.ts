@@ -52,7 +52,7 @@ export async function gatherCaseFile(db: Queryable, orgId: string, caseId: strin
   if (events.length) sections.push('Calendar (upcoming and open deadlines):\n' + events.map((e) => `- ${day(e.starts_at)} ${e.kind}: ${e.title}${e.location ? ` @ ${e.location}` : ''}${e.completed_at ? ' (done)' : ''}`).join('\n'))
   if (tasks.length) sections.push('Open tasks:\n' + tasks.map((t) => `- ${t.title}${t.due_date ? ` (due ${day(t.due_date)})` : ''} [${t.status}]`).join('\n'))
   if (notes.length) sections.push('Recent notes and activity (newest first):\n' + notes.map((n) => `- ${day(n.created_at)}: ${truncate(n.body, 800)}`).join('\n'))
-  if (requests.length) sections.push('Documents still awaited from the client:\n' + requests.map((r) => `- ${r.label} (${r.status}) – request "${r.title}"`).join('\n'))
+  if (requests.length) sections.push('Documents still awaited from the client:\n' + requests.map((r) => `- ${r.label} (${r.status}), request "${r.title}"`).join('\n'))
   if (fin) {
     sections.push(`Fees: ${fin.fee_arrangement}${fin.limit != null ? `; ${fin.used_pct}% of ${fin.fee_arrangement === 'hourly' ? 'budget' : 'agreed fee'} used` : ''}; ${fin.hours} billable hours; invoiced ${fin.invoiced_net} ${fin.currency}; outstanding ${fin.outstanding} ${fin.currency}; not yet invoiced ${(fin.unbilled_time + fin.unbilled_expenses).toFixed(3)} ${fin.currency}`)
   }
@@ -114,13 +114,13 @@ const H: Record<string, [string, string]> = {
 // Plain text for saving the brief as a case document.
 export function briefText(b: CaseBrief, lang: 'en' | 'ar', ref: string, title: string, generatedOn: string) {
   const h = (k: string) => H[k][lang === 'ar' ? 1 : 0]
-  const out = [`${h('title')} – ${ref} ${title}`, generatedOn, '', h('overview'), b.overview, '', h('status'), b.status]
+  const out = [`${h('title')}: ${ref} ${title}`, generatedOn, '', h('overview'), b.overview, '', h('status'), b.status]
   const list = (k: string, items: string[]) => { if (items.length) out.push('', h(k), ...items.map((i) => `• ${i}`)) }
   list('parties', b.parties.map((p) => `${p.role ? `${p.role}: ` : ''}${p.name}`))
   list('key_facts', b.key_facts)
-  list('procedural_history', b.procedural_history.map((p) => `${p.date ? `${p.date} – ` : ''}${p.event}`))
-  list('next_steps', b.next_steps.map((s) => `${s.action}${s.due ? ` (${s.due})` : ''}${s.owner ? ` – ${s.owner}` : ''}`))
-  list('deadlines', b.deadlines.map((d) => `${d.date ? `${d.date} – ` : ''}${d.item}`))
+  list('procedural_history', b.procedural_history.map((p) => `${p.date ? `${p.date}: ` : ''}${p.event}`))
+  list('next_steps', b.next_steps.map((s) => `${s.action}${s.due ? ` (${s.due})` : ''}${s.owner ? `, ${s.owner}` : ''}`))
+  list('deadlines', b.deadlines.map((d) => `${d.date ? `${d.date}: ` : ''}${d.item}`))
   list('risks', b.risks.map((r) => `[${h(r.severity)}] ${r.risk}`))
   list('open_questions', b.open_questions)
   return out.join('\n')
