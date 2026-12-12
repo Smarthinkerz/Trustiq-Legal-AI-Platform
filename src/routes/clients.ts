@@ -138,7 +138,8 @@ clientsRoutes.post('/:id/portal-invite', jsonBody(z.object({ email: z.string().t
   if (!client) throw notFound('Client')
   if (isPlatformAdminEmail(config, email)) throw forbidden('This email address cannot be invited to the client portal.')
   if (await db.one('SELECT 1 FROM users WHERE lower(email) = $1', [email])) throw conflict('A user with this email already exists.')
-  await db.query(`DELETE FROM auth_tokens WHERE org_id = $1 AND kind = 'invite' AND lower(email) = $2 AND used_at IS NULL`, [org.id, email])
+  // Replaces an earlier portal invitation to the same address; a pending team invitation (owner or admin only) is left alone.
+  await db.query(`DELETE FROM auth_tokens WHERE org_id = $1 AND kind = 'invite' AND role = 'client' AND lower(email) = $2 AND used_at IS NULL`, [org.id, email])
   const token = newToken()
   await db.query(
     `INSERT INTO auth_tokens (id, kind, org_id, email, role, client_id, created_by, expires_at) VALUES ($1, 'invite', $2, $3, 'client', $4, $5, $6)`,
@@ -160,6 +161,21 @@ clientsRoutes.post('/:id/portal-invite', jsonBody(z.object({ email: z.string().t
   }
   await audit(c, 'portal.invited', 'client', id, { email })
   return c.json({ invite_url: inviteUrl, emailed }, 201)
+})
+
+// Cancels a pending portal invitation, for example one sent to the wrong address, before anyone accepts it.
+clientsRoutes.delete('/:id/portal-invites/:handle', async (c) => {
+  requireRole(c, 'owner', 'admin', 'lawyer')
+  const { org } = auth(c)
+  const id = uuidParam(c.req.param('id'), 'Client')
+  const handle = c.req.param('handle')
+  if (!/^[0-9a-f]{16}$/.test(handle)) throw notFound('Invitation')
+  const rows = await c.get('deps').db.query(
+    `DELETE FROM auth_tokens WHERE org_id = $1 AND client_id = $2 AND kind = 'invite' AND role = 'client' AND used_at IS NULL AND left(id, 16) = $3 RETURNING email`,
+    [org.id, id, handle])
+  if (!rows.length) throw notFound('Invitation')
+  await audit(c, 'portal.invite_cancelled', 'client', id, { email: rows[0].email })
+  return c.json({ ok: true })
 })
 
 clientsRoutes.delete('/:id/portal-users/:userId', async (c) => {
