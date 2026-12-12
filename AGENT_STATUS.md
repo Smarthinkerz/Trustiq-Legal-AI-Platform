@@ -1,8 +1,47 @@
 # TrustIQ Legal agent status
 
-## Run 2026-12-12 (fourth run of the day, Muscat, UTC+4)
+## Run 2026-12-12 (Muscat, UTC+4; first recorded run since 2026-12-09)
 - Started: 2026-12-12 23:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-12 23:50 Muscat
+- State: FINISHED
+
+### Audited
+- No status entries were written between 2026-12-09 23:55 and this run. Since then Fathi merged #112 (subscription access tests) on 2026-12-10.
+- GitHub Actions: still locked by the account billing issue (the run for the new merge ended in failure with no job started). Verified locally instead.
+- Baseline on main 4c1fa4e: npm ci, typecheck clean, CSS build ok; PGlite 117 files, 543 passed, 18 PostgreSQL only skipped. No lint script in the repo.
+- Theme (next step 3): the client portal side of the firm and client boundary.
+  1. Every /api/portal route scopes by the signed in login's own client_id and org; internal hearing notes stay internal (only outcome and client message); only published case updates and shared or client uploaded documents are returned. Portal logins can reach only /api/portal, /api/auth and /api/reference.
+  2. A removed (deactivated) portal login loses its sessions at once (sessions deleted, and every request checks deactivated_at); login, MFA and password reset refuse deactivated accounts; deleting a client deletes its portal logins. The calendar feed refuses client logins. API keys only act as firm roles.
+  3. Gap found and fixed: a pending portal invitation could not be cancelled from the client's page (it stayed usable for 14 days, and only owners and admins could revoke it, from Settings > Team where it was mixed with team invitations). Sending a portal invitation also silently deleted a pending team invitation (for example an admin invite) to the same address. Fixed (#184).
+- Theme (next step 4): other user references that should only accept firm members. No gap: case assignee, task assignee, court roll attendee and workload reassignment all require an active non client member; lead handled_by is always the signed in firm user; the remaining user ids are read filters only.
+
+### Fixed and merged (merge commit, code only)
+- #184 Let the firm cancel a pending client portal invitation. New DELETE /api/clients/:id/portal-invites/:handle (owner, admin, lawyer; audited as portal.invite_cancelled); the client page lists each pending invitation with a Cancel invitation button (English and Arabic). Settings > Team lists and revokes team invitations only, and each kind of invitation no longer replaces the other. New test/portal-invites.test.ts (3 tests) fails on old main and passes with the fix. No migration.
+- Verification (CI could not run), in a clean worktree of the PR branch: typecheck clean; PGlite 118 files, 546 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 118 files, 564 of 564 passed. Main is now 274f12f, tree identical to the tested tree. No outbound requests in tests.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (the proxy cannot connect). Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
+
+### Open pull requests
+- None.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- A client contact whose portal access was removed can never be invited again (the old deactivated login keeps the email address, so a new invitation returns "A user with this email already exists"). Decide: reactivate the old login on a new invitation, or keep it blocked.
+- Renewal reminders and price notices lose their email for good when the mail server fails. Approve the same retry fix used for the digest (subscription emails, so not made).
+- Dashes still left on purpose, waiting for approval: subscription period line, Arabic subscription payment messages, invoice and receipt text, client funds case label, the empty value marker.
+- All other open items from the 2026-12-06 fourth run still stand (imports plan limit, billing Gulf dates, quota reset, renewal reminder date, admin sign in, .dev.vars key rotation, copy claims, launch checklist, translation spelling, WhatsApp log and enquiry roles, API key on demotion, double submit questions).
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked, npm run build first): PGlite full suite, then PostgreSQL 16 (/usr/lib/postgresql/16/bin; initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start with pg_ctl -o '-p 5433 -k /var/tmp', createdb -h /var/tmp -p 5433 -U trustiq trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). About 9 and 6 minutes.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, a client page's pending invitation with Cancel, Settings > Team pending invitations, plus the flows listed in earlier runs.
+3. If Fathi decides on re-inviting removed portal contacts, implement it (code only: reactivate the client login under the same client, new password through the invite).
+4. Next audit theme: the portal screens themselves (public/static/app/views/portal.js): escaping of firm and client supplied text, Arabic layout, and empty and error states for each portal section; add view tests for any gap.
+5. Then: signing links and invoice pay links after a portal login is removed or a client is deleted (should links issued earlier keep working?), and document request uploads after a request is cancelled.
+6. If Fathi approves, apply the retry fix to renewal reminders and price notices, and the remaining subscription and invoice dash changes.
+7. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+8. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-09 (fourth run of the day, Muscat, UTC+4)
 - Started: 2026-12-09 23:21 Muscat
