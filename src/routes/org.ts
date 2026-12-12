@@ -95,7 +95,8 @@ orgRoutes.get('/invites', async (c) => {
   const { org } = auth(c)
   const items = await c.get('deps').db.query(
     `SELECT id, email, role, expires_at, created_at FROM auth_tokens
-      WHERE org_id = $1 AND kind = 'invite' AND used_at IS NULL AND expires_at > now() ORDER BY created_at DESC`, [org.id])
+      WHERE org_id = $1 AND kind = 'invite' AND role <> 'client' AND used_at IS NULL AND expires_at > now() ORDER BY created_at DESC`, [org.id])
+  // Client portal invitations are listed and cancelled on the client's page, not here.
   // The id is a token hash; expose a short handle only.
   return c.json({ items: items.map((i) => ({ ...i, id: i.id.slice(0, 16) })) })
 })
@@ -110,7 +111,8 @@ orgRoutes.post('/invites', jsonBody(z.object({
   const { db, mailer, config, log } = c.get('deps')
   if (isPlatformAdminEmail(config, email)) throw forbidden('This email address cannot be invited. Ask the person to register their own account.')
   if (await db.one('SELECT 1 FROM users WHERE lower(email) = $1', [email])) throw conflict('A user with this email already exists.')
-  await db.query(`DELETE FROM auth_tokens WHERE org_id = $1 AND kind = 'invite' AND lower(email) = $2 AND used_at IS NULL`, [org.id, email])
+  // Replaces an earlier team invitation to the same address; a pending client portal invitation is left alone.
+  await db.query(`DELETE FROM auth_tokens WHERE org_id = $1 AND kind = 'invite' AND role <> 'client' AND lower(email) = $2 AND used_at IS NULL`, [org.id, email])
   await assertSeatAvailable(db, org.id, role)
   const token = newToken()
   await db.query(
@@ -142,7 +144,7 @@ orgRoutes.delete('/invites/:handle', async (c) => {
   const handle = c.req.param('handle')
   if (!/^[0-9a-f]{16}$/.test(handle)) throw badRequest('Invalid invitation id')
   const rows = await c.get('deps').db.query(
-    `DELETE FROM auth_tokens WHERE org_id = $1 AND kind = 'invite' AND used_at IS NULL AND left(id, 16) = $2 RETURNING email`, [org.id, handle])
+    `DELETE FROM auth_tokens WHERE org_id = $1 AND kind = 'invite' AND role <> 'client' AND used_at IS NULL AND left(id, 16) = $2 RETURNING email`, [org.id, handle])
   if (!rows.length) throw notFound('Invitation')
   await audit(c, 'member.invite_revoked', 'invite', rows[0].email)
   return c.json({ ok: true })

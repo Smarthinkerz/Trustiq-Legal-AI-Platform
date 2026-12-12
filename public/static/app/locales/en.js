@@ -2484,6 +2484,8 @@ export default {
   'clients.portal_invite': 'Invite to portal',
   'clients.portal_invite_help': 'The client receives an email to set a password. They only see this client\'s matters, documents you share and issued invoices.',
   'clients.portal_pending': 'Invitation pending: {emails}',
+  'clients.portal_invite_cancel': 'Cancel invitation',
+  'clients.portal_invite_cancel_confirm': 'Cancel the portal invitation sent to {email}? The link will stop working.',
   'clients.portal_remove_confirm': 'Remove portal access for {name}?',
   'clients.portal_active': 'Client has portal access',
   'clients.message_email_failed': 'Message posted to the client portal, but the email telling the client about it could not be sent.',

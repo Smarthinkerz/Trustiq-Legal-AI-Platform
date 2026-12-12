@@ -182,7 +182,9 @@ export async function clientDetailView(root, { params, isCurrent, rerender }) {
           ${portal.users.length ? html`<ul class="space-y-2 mb-3">${portal.users.map((u) => html`<li class="flex items-center gap-2 text-sm ${u.deactivated_at ? 'opacity-50' : ''}">
             <div class="flex-1 min-w-0"><div class="truncate">${u.name}</div><div class="text-xs text-slate-500 truncate" dir="ltr">${u.email}</div></div>
             ${!u.deactivated_at && canInvite && !ro ? html`<button class="btn btn-danger-ghost btn-sm" data-action="remove-portal-user" data-id="${u.id}" data-name="${u.name}">${t('settings.remove')}</button>` : ''}</li>`)}</ul>` : ''}
-          ${portal.invites.length ? html`<p class="text-xs text-slate-500 mb-3">${t('clients.portal_pending', { emails: portal.invites.map((i) => i.email).join(', ') })}</p>` : ''}
+          ${portal.invites.length ? html`<ul class="space-y-2 mb-3">${portal.invites.map((i) => html`<li class="flex items-center gap-2 text-xs text-slate-500">
+            <div class="flex-1 min-w-0 truncate">${t('clients.portal_pending', { emails: i.email })}</div>
+            ${canInvite && !ro ? html`<button class="btn btn-danger-ghost btn-sm" data-action="cancel-portal-invite" data-id="${i.id}" data-email="${i.email}">${t('clients.portal_invite_cancel')}</button>` : ''}</li>`)}</ul>` : ''}
           ${canInvite && !ro ? html`<button class="btn btn-outline btn-sm w-full" data-action="portal-invite"><i class="fas fa-user-plus"></i>${t('clients.portal_invite')}</button>` : ''}
         </div>
       </section>
@@ -277,6 +279,10 @@ export async function clientDetailView(root, { params, isCurrent, rerender }) {
           },
           actions: { done: () => { m.close(); rerender() } }
         })
+      },
+      'cancel-portal-invite': async (el) => {
+        if (!(await confirmDialog(t('clients.portal_invite_cancel_confirm', { email: el.dataset.email })))) return
+        try { await api.del(`/api/clients/${c.id}/portal-invites/${el.dataset.id}`); rerender() } catch (err) { showError(err) }
       },
       'remove-portal-user': async (el) => {
         if (!(await confirmDialog(t('clients.portal_remove_confirm', { name: el.dataset.name })))) return

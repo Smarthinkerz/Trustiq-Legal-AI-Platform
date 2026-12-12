@@ -2484,6 +2484,8 @@ export default {
   'clients.portal_invite': 'دعوة إلى البوابة',
   'clients.portal_invite_help': 'يتلقى الموكل بريدًا لتعيين كلمة المرور، ولا يرى إلا قضاياه والمستندات التي تشاركها والفواتير الصادرة.',
   'clients.portal_pending': 'دعوة معلّقة: {emails}',
+  'clients.portal_invite_cancel': 'إلغاء الدعوة',
+  'clients.portal_invite_cancel_confirm': 'إلغاء دعوة البوابة المرسلة إلى {email}؟ سيتوقف الرابط عن العمل.',
   'clients.portal_remove_confirm': 'إلغاء وصول {name} إلى البوابة؟',
   'clients.portal_active': 'لدى الموكل وصول للبوابة',
   'clients.message_email_failed': 'نُشرت الرسالة في بوابة الموكل، لكن تعذّر إرسال البريد الإلكتروني الذي يُعلمه بها.',
