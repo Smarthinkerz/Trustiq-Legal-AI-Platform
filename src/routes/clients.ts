@@ -5,7 +5,7 @@ import { hashToken, newToken } from '../lib/crypto'
 import { badRequest, conflict, forbidden } from '../lib/errors'
 import { isPlatformAdminEmail } from '../lib/platform-admin'
 import { optUuid } from '../lib/http'
-import { notFound } from '../lib/errors'
+import { HttpError, notFound } from '../lib/errors'
 import { buildUpdate, jsonBody, likePattern, optText, pageSchema, paged, queryParams, uuidParam } from '../lib/http'
 import type { Queryable } from '../db'
 import type { Mailer } from '../lib/mailer'
@@ -106,7 +106,15 @@ clientsRoutes.delete('/:id', async (c) => {
   requireRole(c, 'owner', 'admin', 'lawyer')
   const { org } = auth(c)
   const id = uuidParam(c.req.param('id'), 'Client')
-  const rows = await c.get('deps').db.query('DELETE FROM clients WHERE id = $1 AND org_id = $2 RETURNING name', [id, org.id])
+  // Invoices and client funds entries are financial records the firm must keep, so the database refuses to delete
+  // a client that has any. Say so plainly instead of failing with a server error.
+  const rows = await c.get('deps').db.query('DELETE FROM clients WHERE id = $1 AND org_id = $2 RETURNING name', [id, org.id]).catch((err) => {
+    // 23001 is restrict_violation (ON DELETE RESTRICT); 23503 is the general foreign key violation.
+    if (['23001', '23503'].includes(String((err as { code?: unknown } | null)?.code))) {
+      throw new HttpError(409, 'client_has_financial_records', 'This client has invoices or client funds records, so it cannot be deleted. Archive the client instead.')
+    }
+    throw err
+  })
   if (!rows.length) throw notFound('Client')
   await audit(c, 'client.deleted', 'client', id, { name: rows[0].name })
   return c.json({ ok: true })

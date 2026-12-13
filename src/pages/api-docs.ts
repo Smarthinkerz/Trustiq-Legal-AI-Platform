@@ -14,7 +14,7 @@ const SECTIONS: { title: string; intro?: string; endpoints: Endpoint[] }[] = [
       ['GET', '/clients/{id}', 'A client with their cases and documents.'],
       ['POST', '/clients', 'Create a client. Body: name (required), kind (individual|company), name_ar, email, phone, id_number, address, notes.'],
       ['PATCH', '/clients/{id}', 'Update any of the fields above, or archived=true|false.'],
-      ['DELETE', '/clients/{id}', 'Delete a client (owner, admin or lawyer keys).'],
+      ['DELETE', '/clients/{id}', 'Delete a client (owner, admin or lawyer keys). Refused with 409 client_has_financial_records when the client has invoices or client funds records; archive it instead.'],
       ['GET', '/clients/{id}/messages', 'Client-portal message thread.'],
       ['POST', '/clients/{id}/messages', 'Send a message to the client\'s portal. Body: body, case_id.']
     ]

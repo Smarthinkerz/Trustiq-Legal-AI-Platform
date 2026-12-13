@@ -2194,6 +2194,7 @@ export default {
   'error.validation': 'يرجى مراجعة الحقول المميزة.',
   'error.invalid_value': 'يرجى التحقق من هذه القيمة.',
   'error.conflict': 'هذا السجل موجود بالفعل.',
+  'error.client_has_financial_records': 'لا يمكن حذف هذا العميل لأن لديه فواتير أو سجلات أموال عملاء. يمكنك أرشفة العميل بدلاً من ذلك.',
   'error.unauthorized': 'يرجى تسجيل الدخول للمتابعة.',
   'error.forbidden': 'ليست لديك صلاحية لتنفيذ ذلك.',
   'error.not_found': 'غير موجود. ربما تم حذفه.',
