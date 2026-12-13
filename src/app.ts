@@ -162,7 +162,8 @@ export function createApp(deps: Deps) {
       log.warn('duplicate request refused by a unique index', { requestId, path: c.req.path, method: c.req.method, constraint: (err as { constraint?: string }).constraint })
       return c.json({ error: { code: 'conflict', message: 'This was already saved. Refresh the page to see the latest.' }, requestId }, 409)
     }
-    if (isBadValue(err)) {
+    // Only for the app and API; payment webhooks keep answering 500 so the provider's retry behavior is unchanged.
+    if (isBadValue(err) && c.req.path.startsWith('/api/')) {
       log.warn('value refused by the database', { requestId, path: c.req.path, method: c.req.method, code: (err as { code?: string }).code, constraint: (err as { constraint?: string }).constraint })
       return c.json({ error: { code: 'unsupported_value', message: 'One of the values could not be saved. Check the text, dates and numbers, then try again.' }, requestId }, 400)
     }
