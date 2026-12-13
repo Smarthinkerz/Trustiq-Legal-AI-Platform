@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { clientIp, type AppEnv, type Ctx, type Deps } from '../context'
 import { tooMany } from '../lib/errors'
+import { withoutNul } from '../lib/http'
 import { RateLimiter } from '../lib/rate-limit'
 import { signPage, type SignState } from '../pages/sign-page'
 import { contentDisposition } from '../services/export'
@@ -104,7 +105,7 @@ export function signRoutes(deps: Deps, assetVersion: string) {
     const origin = c.req.header('origin')
     if (origin && origin !== new URL(config.appUrl).origin && origin !== new URL(c.req.url).origin) return c.text('Cross-origin request blocked.', 403)
     const s = await signerByToken(db, token)
-    const form = await c.req.parseBody().catch(() => ({} as Record<string, unknown>))
+    const form = withoutNul(await c.req.parseBody().catch(() => ({} as Record<string, unknown>)))
     const lang: 'en' | 'ar' = form.lang === 'ar' ? 'ar' : form.lang === 'en' ? 'en' : s?.language ?? 'en'
     if (!s || stateOf(s) !== 'sign') return render(c, token, s, lang)
     const ip = clientIp(c)

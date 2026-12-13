@@ -6,6 +6,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { clientIp, runLater, type AppEnv, type Ctx, type Deps } from '../context'
 import { tooMany } from '../lib/errors'
+import { withoutNul } from '../lib/http'
 import { RateLimiter } from '../lib/rate-limit'
 import { subscriptionExpired, trialExpired } from '../lib/plans'
 import { firmBlogPage, firmHomePage, firmNotFoundPage, firmPostPage, type Lang, type PublicSite } from '../pages/firm-site'
@@ -151,7 +152,7 @@ export function firmSiteRoutes(deps: Deps, assetVersion: string) {
     const isJson = (c.req.header('content-type') ?? '').includes('application/json')
     const slug = c.req.param('slug')
     let raw: Record<string, unknown>
-    try { raw = isJson ? await c.req.json() : await c.req.parseBody() as Record<string, unknown> } catch { raw = {} }
+    try { raw = withoutNul(isJson ? await c.req.json() : await c.req.parseBody() as Record<string, unknown>) } catch { raw = {} }
     const lang: Lang = raw.lang === 'ar' ? 'ar' : 'en'
     const back = (q: string) => c.redirect(`/f/${slug}?${lang === 'ar' ? 'lang=ar&' : ''}${q}#contact`, 303)
     const fail = (code: 'error' | 'limited', status: 400 | 403 | 404 | 429) => (isJson ? c.json({ ok: false, error: code }, status) : back(`error=${code}`))
@@ -218,7 +219,7 @@ export function firmSiteRoutes(deps: Deps, assetVersion: string) {
       c.header('Retry-After', String(ipLimit.retryAfterSec))
       return c.json({ error: { code: 'rate_limited', message: 'Too many messages. Please wait a little.' } }, 429)
     }
-    const parsed = chatSchema.safeParse(await c.req.json().catch(() => null))
+    const parsed = chatSchema.safeParse(withoutNul(await c.req.json().catch(() => null)))
     if (!parsed.success) return c.json({ error: { code: 'bad_request', message: 'Invalid message.' } }, 400)
     const { lang, message } = parsed.data
     const fallback = () => c.json({ reply: chatFallback(site, lang), fallback: true })
