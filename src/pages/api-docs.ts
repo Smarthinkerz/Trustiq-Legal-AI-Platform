@@ -124,8 +124,8 @@ export function apiDocsPage(opts: { assetVersion: string; appUrl: string }) {
     <p>Lists return <code>{"items": [...], "total": 42, "page": 1, "pageSize": 25}</code>. Use <code>page</code> and <code>pageSize</code> (up to 100) to page through results. Dates are ISO 8601; money amounts are numbers in the record's currency.</p>
     <p>Errors return an HTTP status and <code>{"error": {"code": "...", "message": "...", "details": [...]}, "requestId": "..."}</code>:</p>
     <ul>
-      <li><strong>400</strong> invalid input (see <code>details</code> for each field) · <strong>401</strong> missing, invalid, expired or revoked key · <strong>402</strong> trial or subscription ended (read access continues)</li>
-      <li><strong>403</strong> read-only key or insufficient role · <strong>404</strong> not found in your organization · <strong>409</strong> conflict · <strong>429</strong> rate limit (120 requests per minute per key; honour <code>Retry-After</code>)</li>
+      <li><strong>400</strong> invalid input (see <code>details</code> for each field; <code>unsupported_value</code> when a value cannot be stored, such as text containing a NUL character or a date that does not exist) · <strong>401</strong> missing, invalid, expired or revoked key · <strong>402</strong> trial or subscription ended (read access continues)</li>
+      <li><strong>403</strong> read-only key or insufficient role · <strong>404</strong> not found in your organization · <strong>409</strong> conflict · <strong>429</strong> rate limit (120 requests per minute per key; honor <code>Retry-After</code>)</li>
     </ul>
 
     <h2>5. Endpoints</h2>

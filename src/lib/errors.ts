@@ -22,3 +22,11 @@ export const unavailable = (code: string, message: string) => new HttpError(503,
 
 /** True for a PostgreSQL unique violation, such as a second identical request racing the first one. */
 export const isUniqueViolation = (err: unknown) => (err as { code?: unknown } | null)?.code === '23505'
+
+// PostgreSQL refuses some values that passed validation: a NUL character in text (22021, 22P05), text longer than its
+// column (22001), a number out of range (22003), a date or time that does not exist (22007, 22008), a value of the
+// wrong type (22P02) and a check constraint (23514). These come from the request, not from a fault on our side.
+const BAD_VALUE_CODES = new Set(['22021', '22P05', '22001', '22003', '22007', '22008', '22P02', '23514'])
+
+/** True when the database refused a value sent in the request, so the answer should be 400, not 500. */
+export const isBadValue = (err: unknown) => BAD_VALUE_CODES.has(String((err as { code?: unknown } | null)?.code ?? ''))
