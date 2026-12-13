@@ -226,6 +226,20 @@ describe('inside a demo firm', () => {
     expect(s.resets).toBe(1)
   })
 
+  it('two resets sent together move the session once and leave the browser signed in', async () => {
+    const { b, r } = await demoSignIn()
+    const results = await Promise.all([b.post('/api/demo/reset'), b.post('/api/demo/reset')])
+    expect(results.map((x) => x.status).sort()).toEqual([200, 409])
+    const won = results.find((x) => x.status === 200)!
+    const [s] = await ctx.db.query('SELECT resets, org_id FROM demo_sessions WHERE org_id = $1', [won.data.org.id])
+    expect(s.resets).toBe(1)
+    expect(await ctx.db.query('SELECT 1 FROM organizations WHERE id = $1', [r.data.org.id])).toHaveLength(0)
+    const me = await b.get('/api/auth/me')
+    expect(me.status).toBe(200)
+    expect(me.data.org.id).toBe(won.data.org.id)
+    expect((await b.get('/api/clients')).status).toBe(200)
+  })
+
   it('ends at the next request once the Hub revokes the code, and keeps the session log', async () => {
     const code = 'DM-HJKM-NPQR-STUV'
     hub.codes.set(code, { status: 'active', name: 'Leaving Hire', kind: 'trainee' })

@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { setCookie } from 'hono/cookie'
 import { z } from 'zod'
 import { auth, clientIp, type AppEnv, type Deps } from '../context'
-import { HttpError, unauthorized } from '../lib/errors'
+import { conflict, HttpError, unauthorized } from '../lib/errors'
 import { jsonBody } from '../lib/http'
 import { RateLimiter } from '../lib/rate-limit'
 import { loadUserContext, SESSION_COOKIE } from '../middleware/session'
@@ -79,7 +79,13 @@ export function demoRoutes(deps: Deps, request: DemoRequest) {
     if (!s) throw demoEnded()
     const expires = new Date(s.expires_at)
     const firm = await createDemoFirm(db, { hireName: s.hire_name, locale: user.locale === 'ar' ? 'ar' : 'en', expires })
-    await db.query('UPDATE demo_sessions SET org_id = $2, user_id = $3, resets = resets + 1 WHERE id = $1', [s.id, firm.orgId, firm.userId])
+    // Only one of two resets sent together (a double click) moves the session; the other firm is removed again.
+    const moved = await db.query('UPDATE demo_sessions SET org_id = $2, user_id = $3, resets = resets + 1 WHERE id = $1 AND org_id = $4 AND ended_at IS NULL RETURNING id',
+      [s.id, firm.orgId, firm.userId, org.id])
+    if (!moved.length) {
+      await db.query('DELETE FROM organizations WHERE id = $1 AND is_demo', [firm.orgId])
+      throw conflict('The sample data is already being reset. Reload the page in a moment.')
+    }
     try {
       await seedFirm(db, request, firm.userId)
     } catch (err) {
