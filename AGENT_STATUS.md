@@ -2,7 +2,46 @@
 
 ## Run 2026-12-13 third run (Muscat, UTC+4)
 - Started: 2026-12-13 17:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-13 17:58 Muscat
+- State: FINISHED
+
+### Audited
+- No new instructions from Fathi on GitHub, no open pull requests at start. GitHub Actions still locked by the account billing issue (the runs for the last merges ended in failure with no job started). Verified locally instead.
+- Baseline on main cf88d7b: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps); PGlite 120 files, 555 passed, 18 PostgreSQL only skipped. No lint script in the repo.
+- Theme (next step 3): multi step writes outside a transaction. Scripted sweep of every write handler in src/routes for two or more writes without db.tx. Most routes already use transactions (36 route files); audit writes never fail a request (errors are logged). Lead to case conversion is already in one transaction.
+  1. Security gap found and fixed (#188): the second sign in step (/api/auth/login/mfa) checked the code and only then marked the one time sign in token used, without a lock. Two requests sent together with the same token both signed in, and one recovery code could be spent twice. Turning on two factor twice at once could replace the recovery codes just shown.
+  2. Password change and turning on two factor signed out other devices in a separate statement; now in the same transaction (#188).
+  3. Left as is (harmless when the second write fails): removing a team member or portal login (every request checks deactivated_at anyway), invite replace (delete then insert of the same address), case update publish (emailed flag after send), WhatsApp test log, legal eval runs, workload reassign (one row per request). Not touched because payments adjacent: expense delete (invoice ZATCA fields), pay page, subscription AI pack, Tap and hub webhooks, firm signup request.
+- Theme (next step 4): public pages outside /api with a NUL character. Gap found and fixed (#189): a NUL in the website enquiry form or the signing page (name or decline reason) gave a server error page, and a website chat message with one was answered by the AI (counted against the firm) and then lost.
+
+### Fixed and merged (merge commit, code only)
+- #188 Make the two factor sign in step and credential changes atomic. The sign in token is claimed and the recovery code spent in one transaction with conditional updates (the loser gets 401); 2FA enable only turns on once (second request 409); password change and 2FA enable revoke other sessions in the same transaction. New test/mfa-single-use.test.ts (5 tests); 3 fail on old main (both parallel requests got 200). No migration. Merged as 6ad32b1.
+- #189 Accept public form text that contains a NUL character. New withoutNul helper (src/lib/http.ts) applied to the enquiry form, website chat and signing page bodies before validation (files untouched). New test/public-form-nul.test.ts (4 tests) fails on old main. No migration; payment pages untouched. Merged as fbd573a.
+- Verification (CI could not run): #188 branch: typecheck clean; PGlite 121 files, 560 passed, 18 skipped; PostgreSQL 16, 121 files, 578 of 578. #189 branch: PGlite 121 files, 559 passed, 18 skipped. Combined tree (main with #188 plus #189): typecheck clean; PostgreSQL 16, 122 files, 582 of 582. Final main fbd573a is identical to the combined tested tree. No outbound requests in tests.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (connection fails). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- None.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- Removed portal contacts cannot be invited again (decision from the 2026-12-12 run still open).
+- Renewal reminders and price notices retry fix, and the remaining subscription and invoice dash changes, still waiting for approval.
+- Empty value marker: a lone dash is still used for "nothing" in tables and pickers. Decide the replacement and the agent will apply it everywhere.
+- Payments adjacent multi step writes not reviewed for atomicity (expense delete touching invoice ZATCA fields, pay page, AI pack purchase): approve a review if wanted.
+- All other open items from the 2026-12-06 fourth run still stand.
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked, ignored by .gitignore; stage files by name; npm run build first; do not edit files in the main clone while a baseline test run is going): PGlite full suite, then PostgreSQL 16 (/usr/lib/postgresql/16/bin; initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start with pg_ctl -o '-p 5433 -k /var/tmp', createdb -h /var/tmp -p 5433 -U trustiq trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). The machine had 2 cores this run: a full suite took about 12 minutes each, so run them one or two at a time.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, a two factor sign in, an enquiry and a signature, plus the flows listed in earlier runs.
+3. Next audit theme: other single use tokens and one time actions read then written without a lock (password reset token, invite acceptance, email verification, demo access codes, portal invite acceptance, document request upload links). Send two requests at once in tests, as done for #188.
+4. Then: TOTP code replay inside its time window (the same six digit code can be used again for a new sign in within about 30 to 90 seconds). Consider remembering the last used time step per user; this needs a new column, so it would be a migration: list under Needs Fathi before doing it.
+5. Apply Fathi's answers (re-inviting removed portal contacts, empty value marker, retry fix, dashes) once given.
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-13 second run (Muscat, UTC+4)
 - Started: 2026-12-13 11:21 Muscat
