@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AppEnv, Deps } from './context'
 import { clientIp } from './context'
-import { forbidden, HttpError, isUniqueViolation, tooMany, unauthorized } from './lib/errors'
+import { forbidden, HttpError, isBadValue, isUniqueViolation, tooMany, unauthorized } from './lib/errors'
 import { apiKeyAuth, loadSession, requireActiveSubscription } from './middleware/session'
 import authRoutes from './routes/auth'
 import orgRoutes from './routes/org'
@@ -161,6 +161,10 @@ export function createApp(deps: Deps) {
     if (isUniqueViolation(err)) {
       log.warn('duplicate request refused by a unique index', { requestId, path: c.req.path, method: c.req.method, constraint: (err as { constraint?: string }).constraint })
       return c.json({ error: { code: 'conflict', message: 'This was already saved. Refresh the page to see the latest.' }, requestId }, 409)
+    }
+    if (isBadValue(err)) {
+      log.warn('value refused by the database', { requestId, path: c.req.path, method: c.req.method, code: (err as { code?: string }).code, constraint: (err as { constraint?: string }).constraint })
+      return c.json({ error: { code: 'unsupported_value', message: 'One of the values could not be saved. Check the text, dates and numbers, then try again.' }, requestId }, 400)
     }
     log.error('unhandled error', { requestId, path: c.req.path, method: c.req.method, err })
     return c.json({ error: { code: 'internal_error', message: 'Something went wrong on our side. Please try again; if it persists, contact support with the request ID.' }, requestId }, 500)
