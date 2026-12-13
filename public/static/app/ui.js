@@ -28,7 +28,8 @@ export function errorMessage(err) {
     unsupported_file: 'error.unsupported_file', file_too_large: 'error.file_too_large', unreadable_file: 'error.unreadable_file',
     payload_too_large: 'error.file_too_large', internal_error: 'error.generic',
     draft_failed_check: 'error.draft_failed_check', summary_failed_check: 'error.summary_failed_check', unverified_dates: 'error.unverified_dates',
-    nothing_to_report: 'error.nothing_to_report', placeholders_left: 'error.placeholders_left'
+    nothing_to_report: 'error.nothing_to_report', placeholders_left: 'error.placeholders_left',
+    client_has_financial_records: 'error.client_has_financial_records'
   }
   if (err.message === 'offline') return t('error.offline')
   const key = byCode[err.code]
