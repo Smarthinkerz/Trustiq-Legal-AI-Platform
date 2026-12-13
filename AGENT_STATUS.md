@@ -2,7 +2,43 @@
 
 ## Run 2026-12-13 fourth run (Muscat, UTC+4)
 - Started: 2026-12-13 23:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-13 23:56 Muscat
+- State: FINISHED
+
+### Audited
+- GitHub Actions runs again: the runs for #188 and #189 on main completed with success (job "Test" ran, PGlite and PostgreSQL 16). The billing lock looks lifted. No new instructions from Fathi on GitHub, no open pull requests at start.
+- Baseline on main fbd573a: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps); PGlite 122 files, 564 passed, 18 PostgreSQL only skipped. No lint script in the repo.
+- Theme (next step 3): single use tokens and one time actions read then written without a lock. No gap in password reset, invite acceptance (team and portal), the two factor sign in token (#188), signing and declining (conditional status updates in a transaction), document request uploads, case update publish (conditional on draft). There is no separate email verification flow. Demo access codes are checked by the Hub and are meant to be reused. Gap found: two demo resets sent together each built a firm and moved the session twice, so a browser could be told the demo had ended while the code was valid. Fixed (#191).
+- Theme (next step 4): TOTP code replay. Fixed without a migration (#190): the used time step is stored as an already used 'mfa' row in auth_tokens, which the CHECK constraint already allows.
+
+### Fixed and merged (merge commit, code only, CI green)
+- #190 Refuse an authenticator code that already signed in. matchTotpStep returns the step of a code; /api/auth/login/mfa records user plus step in the same transaction that claims the sign in token (ON CONFLICT DO NOTHING). A replayed code gets 401 "That code has already been used..." and the transaction rolls back so the sign in token can be retried with the next code. New test/totp-replay.test.ts (4 tests); 2 fail on old main. Local PGlite 123 files, 568 passed, 18 skipped; CI green. Merged as 0ce65e5.
+- #191 Let only one of two demo resets sent together move the session. Conditional move (org_id still the old firm); the loser removes its new firm and answers 409. New test in test/demo.test.ts fails on old main. CI green. Merged as 23a29cc.
+- Main CI on 23a29cc (both merged): success.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from this environment (connection fails). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- None.
+
+### Needs Fathi
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- GitHub Actions now runs again; nothing needed unless it stops.
+- Removed portal contacts cannot be invited again (decision from the 2026-12-12 run still open).
+- Renewal reminders and price notices retry fix, and the remaining subscription and invoice dash changes, still waiting for approval.
+- Empty value marker: a lone dash is still used for "nothing" in tables and pickers. Decide the replacement and the agent will apply it everywhere.
+- Payments adjacent multi step writes not reviewed for atomicity (expense delete touching invoice ZATCA fields, pay page, AI pack purchase): approve a review if wanted.
+- All other open items from the 2026-12-06 fourth run still stand.
+
+### Next steps for the next run
+1. CI works again: rely on GitHub Actions for each PR (PGlite and PostgreSQL 16), plus a local targeted test run that fails on old main. Local full suite takes about 8 minutes on 2 cores. Keep using a worktree per branch with node_modules linked and stage files by name.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, a two factor sign in (a reused code is refused), an enquiry and a signature, plus the flows listed in earlier runs.
+3. Next audit theme: two factor disable and enable confirm also accept a replayed code (session and password needed, lower risk); consider applying the same step record. Also /2fa/disable does not count failed codes toward the lockout.
+4. Then: rate limits that live only in process memory (login, mfa, demo access) and how they behave with more than one instance; document or move to the database if cheap and migration free.
+5. Apply Fathi's answers (re-inviting removed portal contacts, empty value marker, retry fix, dashes) once given.
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-13 third run (Muscat, UTC+4)
 - Started: 2026-12-13 17:22 Muscat
