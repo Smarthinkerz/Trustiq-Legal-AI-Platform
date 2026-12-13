@@ -2,7 +2,41 @@
 
 ## Run 2026-12-13 second run (Muscat, UTC+4)
 - Started: 2026-12-13 11:21 Muscat
-- State: RUNNING
+- Finished: 2026-12-13 11:53 Muscat
+- State: FINISHED
+
+### Audited
+- No new instructions from Fathi on GitHub, no open pull requests. GitHub Actions still locked by the account billing issue (the runs for the last merges ended in failure with no job started). Verified locally instead.
+- Baseline on main 94ecbf4: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps); PGlite 119 files, 549 passed, 18 PostgreSQL only skipped, plus one i18n failure caused by this run editing locale files while the baseline was running (passes on the clean branch). No lint script in the repo.
+- Theme (next step 3): delete routes that can hit a database refusal. No new gap: every foreign key in src/db/migrations.ts has an ON DELETE rule; the only RESTRICT keys are invoices and client funds on clients (handled in #185) and the funds reversal link (funds entries are not deletable).
+- Theme (next step 4): unhandled 500 paths. Probed all 460 /api routes in a scratch test (not committed) with a malformed id, a random id and a real id, odd query strings, an empty body and a body of oversized text, impossible dates and huge numbers. Validation catches almost everything. Gap found: a NUL character (valid JSON, passes validation) makes PostgreSQL refuse the value, so searches (glossary and clause library with q=%00) and any create form with such text answered 500. Fixed (#187). The other 5xx answers were expected (Google integration 503 when not configured; AI insights 502 from the test AI stub).
+
+### Fixed and merged (merge commit, code only)
+- #187 Answer 400, not 500, when the database refuses a value from the request. The error handler maps PostgreSQL input value errors (22021, 22P05, 22001, 22003, 22007, 22008, 22P02, 23514) on /api paths to 400 unsupported_value with an English and Arabic message, logged as a warning. Payment webhooks keep their old status so provider retries are unchanged. API docs mention the code and "honour" became "honor". New test/database-value-errors.test.ts (5 tests) fails on old main and passes with the fix. No migration.
+- Verification (CI could not run), in a clean worktree of the final PR branch: typecheck clean; PGlite 120 files, 555 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 120 files, 573 of 573 passed. Merged as cf88d7b; main tree identical to the tested tree. No outbound requests in tests.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (connection fails). Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
+
+### Open pull requests
+- None.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- Removed portal contacts cannot be invited again (decision from the 2026-12-12 run still open).
+- Renewal reminders and price notices retry fix, and the remaining subscription and invoice dash changes, still waiting for approval.
+- Empty value marker: a lone dash is still used for "nothing" in tables and pickers. Decide the replacement and the agent will apply it everywhere.
+- All other open items from the 2026-12-06 fourth run still stand.
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked, ignored by .gitignore; stage files by name; npm run build first; do not edit files in the main clone while a baseline test run is going): PGlite full suite, then PostgreSQL 16 (/usr/lib/postgresql/16/bin; initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start with pg_ctl -o '-p 5433 -k /var/tmp', createdb -h /var/tmp -p 5433 -U trustiq trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). About 7 and 5 minutes; they can run at the same time.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, a search with an odd character (clear message, no server error), plus the flows listed in earlier runs.
+3. Next audit theme: multi step writes outside a transaction. Find routes that save in several statements without db.tx (create plus audit, import rows, lead to case conversion) where a later refusal (now 400) could leave half the record saved; wrap them and add tests.
+4. Then: the public, unauthenticated pages outside /api (firm websites, enquiry form, signing links) with the same odd inputs; they still answer 500 for refused values by design of #187, so check whether any can reach the database with NUL text.
+5. Apply Fathi's answers (re-inviting removed portal contacts, empty value marker, retry fix, dashes) once given.
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-13 (Muscat, UTC+4)
 - Started: 2026-12-13 05:21 Muscat
