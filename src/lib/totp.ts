@@ -45,14 +45,20 @@ export function totpCode(secret: string, time = Date.now(), step = 30): string {
 }
 
 // Accepts the current code and one step either side to tolerate clock drift.
-export function verifyTotp(secret: string, code: string, time = Date.now()): boolean {
+// Returns the 30 second time step the code belongs to, or null when it does not match.
+export function matchTotpStep(secret: string, code: string, time = Date.now()): number | null {
   const c = code.replace(/\s/g, '')
-  if (!/^\d{6}$/.test(c)) return false
+  if (!/^\d{6}$/.test(c)) return null
   for (const drift of [-1, 0, 1]) {
-    const expected = totpCode(secret, time + drift * 30_000)
-    if (timingSafeEqual(Buffer.from(expected), Buffer.from(c))) return true
+    const at = time + drift * 30_000
+    const expected = totpCode(secret, at)
+    if (timingSafeEqual(Buffer.from(expected), Buffer.from(c))) return Math.floor(at / 30_000)
   }
-  return false
+  return null
+}
+
+export function verifyTotp(secret: string, code: string, time = Date.now()): boolean {
+  return matchTotpStep(secret, code, time) !== null
 }
 
 export function otpauthUri(secret: string, account: string, issuer = 'TrustiqLegal') {
