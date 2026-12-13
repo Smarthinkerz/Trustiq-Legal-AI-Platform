@@ -2,7 +2,42 @@
 
 ## Run 2026-12-13 (Muscat, UTC+4)
 - Started: 2026-12-13 05:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-13 05:53 Muscat
+- State: FINISHED
+
+### Audited
+- No new instructions from Fathi on GitHub since the last run. GitHub Actions: still locked by the account billing issue (runs for the last merges ended in failure with no job started). Verified locally instead.
+- Baseline on main 274f12f: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps); PGlite 118 files, 546 passed, 18 PostgreSQL only skipped. No lint script in the repo.
+- Theme (next step 4): the portal screens (public/static/app/views/portal.js). No gap: every value goes through the escaping html template (no raw() in the portal), the firm email link is always mailto:, RTL icons flip, and matters, documents, invoices, hearings and messages each have an empty state; optional sections (updates, hearing notes, signatures, document requests) are hidden when empty, and side cards fall back to empty lists if their request fails. The upload modal accepts the same types the server allows. The only dash is the empty choice in the matter picker, which is the empty value marker still waiting for Fathi.
+- Theme (next step 5): signing links and document request uploads. Upload to a cancelled or completed request is refused (checked again inside the transaction, so a cancel during upload stores nothing). Signing links survive a deleted client by design (the signer is a named person and email, the request keeps its record); a removed portal login can no longer open new links from the portal. Invoice pay links are payments, so not touched.
+- New finding: deleting a client that has an invoice or a client funds entry failed with a 500 server error (ON DELETE RESTRICT), with no explanation for the firm. Fixed (#185). No other RESTRICT keys exist outside the funds ledger.
+
+### Fixed and merged (merge commit, code only)
+- #185 Explain why a client with invoices or funds records cannot be deleted. DELETE /api/clients/:id (and /api/v1) now answers 409 client_has_financial_records with an English and Arabic message suggesting archiving; API docs updated. No migration; invoice, payment and funds code untouched. New test/client-delete-records.test.ts (4 tests); the refusal tests got 500 on old main.
+- Verification (CI could not run), in a clean worktree of the PR branch: typecheck clean; PGlite 119 files, 550 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 119 files, 568 of 568 passed. Main is now e319d67, tree identical to the tested tree. No outbound requests in tests.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (connection fails). Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
+
+### Open pull requests
+- None.
+
+### Needs Fathi
+- GitHub account billing lock: GitHub Actions still refuses to start jobs, so no CI runs. Fix the billing in GitHub settings (not touched by the agent).
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- Removed portal contacts cannot be invited again (decision from the 2026-12-12 run still open).
+- Renewal reminders and price notices retry fix, and the remaining subscription and invoice dash changes, still waiting for approval.
+- Empty value marker: a lone dash is still used for "nothing" in tables and as the empty choice in pickers (matter, document, identity method, library link). Decide the replacement (for example "None" or a blank cell) and the agent will apply it everywhere.
+- All other open items from the 2026-12-06 fourth run still stand.
+
+### Next steps for the next run
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked, npm run build first): PGlite full suite, then PostgreSQL 16 (/usr/lib/postgresql/16/bin; initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start with pg_ctl -o '-p 5433 -k /var/tmp', createdb -h /var/tmp -p 5433 -U trustiq trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). About 7 and 5 minutes.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, deleting a client with an invoice (clear message in both languages), plus the flows listed in earlier runs.
+3. Next audit theme: other delete routes that can hit a database refusal and answer 500 (cases with linked records, documents referenced by requests or signatures, users referenced by records, organization deletion requests). Add tests for any gap.
+4. Then: unhandled 500 paths in general. Grep server logs logic for errors that should be 4xx (bad dates, oversized text in PATCH routes, check constraint violations 23514) and map them.
+5. Apply Fathi's answers (re-inviting removed portal contacts, empty value marker, retry fix, dashes) once given.
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-12 (Muscat, UTC+4; first recorded run since 2026-12-09)
 - Started: 2026-12-12 23:21 Muscat
