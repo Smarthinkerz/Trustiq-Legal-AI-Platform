@@ -14,6 +14,17 @@ export const queryParams = <T extends ZodType>(schema: T) =>
     if (!result.success) throw badRequest('Invalid query parameters.', formatIssues(result.error.issues))
   })
 
+// PostgreSQL cannot store a NUL character in text or JSON, so public forms drop it before checking
+// the input: a stray NUL in a visitor's message must not turn their enquiry or signature into a server error.
+export function withoutNul<T>(value: T): T {
+  if (typeof value === 'string') return value.replace(/\u0000/g, '') as T
+  if (Array.isArray(value)) return value.map((v) => withoutNul(v)) as T
+  if (value && typeof value === 'object' && [Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withoutNul(v)])) as T
+  }
+  return value
+}
+
 export const uuidParam = (value: string, what = 'Resource') => {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw badRequest(`Invalid ${what.toLowerCase()} id`)
   return value
