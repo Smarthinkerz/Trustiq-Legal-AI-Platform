@@ -9,7 +9,7 @@ import { badRequest, conflict, forbidden, HttpError, tooMany, unauthorized } fro
 import { isPlatformAdmin, isPlatformAdminEmail } from '../lib/platform-admin'
 import { jsonBody } from '../lib/http'
 import { planOf, subscriptionExpired, TRIAL_DAYS, trialExpired } from '../lib/plans'
-import { newRecoveryCodes, newTotpSecret, otpauthUri, verifyTotp } from '../lib/totp'
+import { matchTotpStep, newRecoveryCodes, newTotpSecret, otpauthUri, verifyTotp } from '../lib/totp'
 import { createSession, destroySession, loadUserContext } from '../middleware/session'
 import { usageThisMonth } from '../services/usage'
 
@@ -135,18 +135,21 @@ authRoutes.post('/login', jsonBody(z.object({ email, password: z.string().min(1)
   return completeLogin(c, u.id)
 })
 
+const CODE_ALREADY_USED = 'That code has already been used. Wait for the next code in your authenticator app and try again.'
+
 authRoutes.post('/login/mfa', jsonBody(z.object({ mfa_token: z.string().min(20).max(200), code: otp })), async (c) => {
   rateLimit(c, 'mfa')
   const { mfa_token, code } = c.req.valid('json')
   const { db } = c.get('deps')
   const t = await db.one(
-    `SELECT t.user_id, u.totp_secret, u.totp_recovery_codes, u.failed_logins, u.locked_until
+    `SELECT t.user_id, t.org_id, t.email, u.totp_secret, u.totp_recovery_codes, u.failed_logins, u.locked_until
        FROM auth_tokens t JOIN users u ON u.id = t.user_id
       WHERE t.id = $1 AND t.kind = 'mfa' AND t.used_at IS NULL AND t.expires_at > now() AND u.deactivated_at IS NULL`,
     [hashToken(mfa_token)])
   if (!t) throw unauthorized('Your sign-in session expired. Please sign in again.')
   if (t.locked_until && new Date(t.locked_until).getTime() > Date.now()) throw lockedError()
-  const totpOk = verifyTotp(t.totp_secret, code)
+  const totpStep = matchTotpStep(t.totp_secret, code)
+  const totpOk = totpStep !== null
   // Recovery codes are single-use.
   const hashed = hashToken(code.toUpperCase().replace(/\s/g, ''))
   if (!totpOk && !(t.totp_recovery_codes ?? []).includes(hashed)) {
@@ -158,7 +161,18 @@ authRoutes.post('/login/mfa', jsonBody(z.object({ mfa_token: z.string().min(20).
   const outcome = await db.tx(async (q) => {
     const claimed = await q.query(`UPDATE auth_tokens SET used_at = now() WHERE id = $1 AND kind = 'mfa' AND used_at IS NULL AND expires_at > now() RETURNING id`, [hashToken(mfa_token)])
     if (!claimed.length) return 'expired' as const
-    if (totpOk) return 'ok' as const
+    if (totpOk) {
+      // An app code signs in once. It stays valid for up to 90 seconds, so a code seen by someone
+      // else (over a shoulder, or captured with the password) must not open a second sign in.
+      // The used step is kept as an already used 'mfa' row, which can never be claimed as a ticket.
+      const fresh = await q.query(
+        `INSERT INTO auth_tokens (id, kind, org_id, user_id, email, expires_at, used_at) VALUES ($1, 'mfa', $2, $3, $4, now() + interval '5 minutes', now())
+           ON CONFLICT (id) DO NOTHING RETURNING id`,
+        [hashToken(`totp-step:${t.user_id}:${totpStep}`), t.org_id, t.user_id, t.email])
+      // Thrown, not returned: the sign-in token is released again for a retry with the next code.
+      if (!fresh.length) throw unauthorized(CODE_ALREADY_USED)
+      return 'ok' as const
+    }
     const spent = await q.query('UPDATE users SET totp_recovery_codes = array_remove(totp_recovery_codes, $2) WHERE id = $1 AND $2 = ANY(totp_recovery_codes) RETURNING id', [t.user_id, hashed])
     if (!spent.length) throw unauthorized('That code is not correct. Check your authenticator app and try again.')
     return 'ok' as const
