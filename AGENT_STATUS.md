@@ -2,7 +2,7 @@
 
 ## Run 2026-12-13 (Muscat, UTC+4)
 - Started: 2026-12-13 05:21 Muscat
-- Finished: 2026-12-13 05:46 Muscat
+- Finished: 2026-12-13 06:00 Muscat
 - State: FINISHED
 
 ### Audited
@@ -14,7 +14,8 @@
 
 ### Fixed and merged (merge commit, code only)
 - #185 Explain why a client with invoices or funds records cannot be deleted. DELETE /api/clients/:id (and /api/v1) now answers 409 client_has_financial_records with an English and Arabic message suggesting archiving; API docs updated. No migration; invoice, payment and funds code untouched. New test/client-delete-records.test.ts (4 tests); the refusal tests got 500 on old main.
-- Verification (CI could not run), in a clean worktree of the PR branch: typecheck clean; PGlite 119 files, 550 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 119 files, 568 of 568 passed. Main is now e319d67, tree identical to the tested tree. No outbound requests in tests.
+- Verification (CI could not run), in a clean worktree of the PR branch: typecheck clean; PGlite 119 files, 550 passed, 18 PostgreSQL only skipped; PostgreSQL 16, 119 files, 568 of 568 passed. Merged as e319d67. No outbound requests in tests.
+- #186 Stop tracking a node_modules link committed by mistake. #185 accidentally included a node_modules symlink from the verification worktree (it would point nowhere on a fresh clone or build server). Removed from the index; .gitignore now ignores node_modules as a folder or a link. Verified with a fresh npm ci, typecheck, build and PGlite 119 files, 550 passed. Main is now 94ecbf4. Lesson for next runs: never symlink node_modules into a worktree before git add -A; stage files by name.
 
 ### Verified live
 - NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable (connection fails). Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
@@ -31,7 +32,7 @@
 - All other open items from the 2026-12-06 fourth run still stand.
 
 ### Next steps for the next run
-1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked, npm run build first): PGlite full suite, then PostgreSQL 16 (/usr/lib/postgresql/16/bin; initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start with pg_ctl -o '-p 5433 -k /var/tmp', createdb -h /var/tmp -p 5433 -U trustiq trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). About 7 and 5 minutes.
+1. Check whether GitHub Actions runs again. While locked, verify merges locally in a detached worktree (node_modules linked, now ignored by .gitignore; still stage files by name; npm run build first): PGlite full suite, then PostgreSQL 16 (/usr/lib/postgresql/16/bin; initdb as postgres into /var/tmp/pgdata with -U trustiq --auth=trust, start with pg_ctl -o '-p 5433 -k /var/tmp', createdb -h /var/tmp -p 5433 -U trustiq trustiq_test; TEST_DATABASE_URL=postgres://trustiq@localhost:5433/trustiq_test). About 7 and 5 minutes.
 2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, deleting a client with an invoice (clear message in both languages), plus the flows listed in earlier runs.
 3. Next audit theme: other delete routes that can hit a database refusal and answer 500 (cases with linked records, documents referenced by requests or signatures, users referenced by records, organization deletion requests). Add tests for any gap.
 4. Then: unhandled 500 paths in general. Grep server logs logic for errors that should be 4xx (bad dates, oversized text in PATCH routes, check constraint violations 23514) and map them.
