@@ -146,20 +146,24 @@ authRoutes.post('/login/mfa', jsonBody(z.object({ mfa_token: z.string().min(20).
     [hashToken(mfa_token)])
   if (!t) throw unauthorized('Your sign-in session expired. Please sign in again.')
   if (t.locked_until && new Date(t.locked_until).getTime() > Date.now()) throw lockedError()
-  let ok = verifyTotp(t.totp_secret, code)
-  if (!ok) {
-    // Recovery codes are single-use.
-    const hashed = hashToken(code.toUpperCase().replace(/\s/g, ''))
-    if ((t.totp_recovery_codes ?? []).includes(hashed)) {
-      await db.query('UPDATE users SET totp_recovery_codes = array_remove(totp_recovery_codes, $2) WHERE id = $1', [t.user_id, hashed])
-      ok = true
-    }
-  }
-  if (!ok) {
+  const totpOk = verifyTotp(t.totp_secret, code)
+  // Recovery codes are single-use.
+  const hashed = hashToken(code.toUpperCase().replace(/\s/g, ''))
+  if (!totpOk && !(t.totp_recovery_codes ?? []).includes(hashed)) {
     await recordFailure(c, t.user_id, t.failed_logins)
     throw unauthorized('That code is not correct. Check your authenticator app and try again.')
   }
-  await db.query(`UPDATE auth_tokens SET used_at = now() WHERE id = $1`, [hashToken(mfa_token)])
+  // Claim the sign-in token and spend the recovery code in one step, so two requests sent at
+  // the same moment cannot both sign in with one token or reuse one recovery code.
+  const outcome = await db.tx(async (q) => {
+    const claimed = await q.query(`UPDATE auth_tokens SET used_at = now() WHERE id = $1 AND kind = 'mfa' AND used_at IS NULL AND expires_at > now() RETURNING id`, [hashToken(mfa_token)])
+    if (!claimed.length) return 'expired' as const
+    if (totpOk) return 'ok' as const
+    const spent = await q.query('UPDATE users SET totp_recovery_codes = array_remove(totp_recovery_codes, $2) WHERE id = $1 AND $2 = ANY(totp_recovery_codes) RETURNING id', [t.user_id, hashed])
+    if (!spent.length) throw unauthorized('That code is not correct. Check your authenticator app and try again.')
+    return 'ok' as const
+  })
+  if (outcome === 'expired') throw unauthorized('Your sign-in session expired. Please sign in again.')
   return completeLogin(c, t.user_id)
 })
 
@@ -210,9 +214,12 @@ authRoutes.post('/change-password', jsonBody(z.object({ current_password: z.stri
   const { db } = c.get('deps')
   const row = await db.one('SELECT password_hash FROM users WHERE id = $1', [user.id])
   if (!row || !(await verifyPassword(current_password, row.password_hash))) throw badRequest('Current password is incorrect.')
-  await db.query('UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1', [user.id, await hashPassword(new_password)])
-  // Sign out every other device.
-  await db.query('DELETE FROM sessions WHERE user_id = $1 AND id <> $2', [user.id, c.get('sessionId')])
+  const hash = await hashPassword(new_password)
+  // Sign out every other device in the same step, so a new password never leaves old sessions behind.
+  await db.tx(async (q) => {
+    await q.query('UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1', [user.id, hash])
+    await q.query('DELETE FROM sessions WHERE user_id = $1 AND id <> $2', [user.id, c.get('sessionId')])
+  })
   await audit(c, 'auth.password_changed', 'user', user.id)
   return c.json({ ok: true })
 })
@@ -239,8 +246,13 @@ authRoutes.post('/2fa/enable', jsonBody(z.object({ code: otp })), async (c) => {
   if (row!.totp_enabled_at) throw conflict('Two-factor authentication is already enabled.')
   if (!row!.totp_secret || !verifyTotp(row!.totp_secret, c.req.valid('json').code)) throw badRequest('That code is not correct. Scan the QR code again and enter the current 6-digit code.')
   const codes = newRecoveryCodes()
-  await db.query('UPDATE users SET totp_enabled_at = now(), totp_recovery_codes = $2 WHERE id = $1', [user.id, codes.map((x) => hashToken(x))])
-  await db.query('DELETE FROM sessions WHERE user_id = $1 AND id <> $2', [user.id, c.get('sessionId')])
+  const enabled = await db.tx(async (q) => {
+    // Only the first of two requests sent together turns it on; the other would replace the recovery codes just shown.
+    const rows = await q.query('UPDATE users SET totp_enabled_at = now(), totp_recovery_codes = $2 WHERE id = $1 AND totp_enabled_at IS NULL RETURNING id', [user.id, codes.map((x) => hashToken(x))])
+    if (rows.length) await q.query('DELETE FROM sessions WHERE user_id = $1 AND id <> $2', [user.id, c.get('sessionId')])
+    return rows.length > 0
+  })
+  if (!enabled) throw conflict('Two-factor authentication is already enabled.')
   await audit(c, 'auth.2fa_enabled', 'user', user.id)
   return c.json({ ok: true, recovery_codes: codes })
 })
