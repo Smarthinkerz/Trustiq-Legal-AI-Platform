@@ -180,7 +180,16 @@ export const demoGuard: MiddlewareHandler<AppEnv> = async (c, next) => {
     log.info('demo session ended', { reason, demoSession: s?.id ?? null })
     return demoEnded()
   }
-  if (!s || new Date(s.expires_at).getTime() <= Date.now()) throw await end('expired')
+  if (!s) {
+    // A reset sent just before this request has moved the demo session to a fresh firm, and this firm
+    // is removed when the reset finishes. Session log rows are never deleted, so a demo firm that no row
+    // points at is one being replaced: keep the browser signed in, as the reset's answer carries the new session.
+    if (!(await db.one('SELECT 1 FROM demo_sessions WHERE org_id = $1 LIMIT 1', [org.id]))) {
+      throw new HttpError(409, 'demo_resetting', 'The sample data is being reset. Reload the page in a moment.')
+    }
+    throw await end('expired')
+  }
+  if (new Date(s.expires_at).getTime() <= Date.now()) throw await end('expired')
   if (c.req.header('x-tq-internal') === INTERNAL_SEED_TOKEN) return next()
   // One request per interval (across instances) asks the Hub again; the others go ahead.
   const [claim] = await db.query(
