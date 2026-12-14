@@ -8,6 +8,7 @@ import { DUMMY_HASH, hashPassword, hashToken, newToken, verifyPassword } from '.
 import { badRequest, conflict, forbidden, HttpError, tooMany, unauthorized } from '../lib/errors'
 import { isPlatformAdmin, isPlatformAdminEmail } from '../lib/platform-admin'
 import { jsonBody } from '../lib/http'
+import type { Queryable } from '../db'
 import { planOf, subscriptionExpired, TRIAL_DAYS, trialExpired } from '../lib/plans'
 import { matchTotpStep, newRecoveryCodes, newTotpSecret, otpauthUri, verifyTotp } from '../lib/totp'
 import { createSession, destroySession, loadUserContext } from '../middleware/session'
@@ -135,6 +136,12 @@ authRoutes.post('/login', jsonBody(z.object({ email, password: z.string().min(1)
   return completeLogin(c, u.id)
 })
 
+// After a password change or reset, older reset links and sign ins still waiting for their
+// two-factor code (started with the old password) must not be usable any more.
+async function retireCredentialTokens(q: Queryable, userId: string) {
+  await q.query(`UPDATE auth_tokens SET used_at = now() WHERE user_id = $1 AND kind IN ('password_reset', 'mfa') AND used_at IS NULL`, [userId])
+}
+
 const CODE_ALREADY_USED = 'That code has already been used. Wait for the next code in your authenticator app and try again.'
 
 authRoutes.post('/login/mfa', jsonBody(z.object({ mfa_token: z.string().min(20).max(200), code: otp })), async (c) => {
@@ -233,6 +240,7 @@ authRoutes.post('/change-password', jsonBody(z.object({ current_password: z.stri
   await db.tx(async (q) => {
     await q.query('UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1', [user.id, hash])
     await q.query('DELETE FROM sessions WHERE user_id = $1 AND id <> $2', [user.id, c.get('sessionId')])
+    await retireCredentialTokens(q, user.id)
   })
   await audit(c, 'auth.password_changed', 'user', user.id)
   return c.json({ ok: true })
@@ -325,6 +333,7 @@ authRoutes.post('/reset-password', jsonBody(z.object({ token: z.string().min(20)
     if (!t) return null
     await q.query('UPDATE users SET password_hash = $2, failed_logins = 0, locked_until = NULL, updated_at = now() WHERE id = $1', [t.user_id, hash])
     await q.query('DELETE FROM sessions WHERE user_id = $1', [t.user_id])
+    await retireCredentialTokens(q, t.user_id)
     return t.user_id as string
   })
   if (!userId) throw badRequest('This reset link is invalid or has expired. Request a new one.')
