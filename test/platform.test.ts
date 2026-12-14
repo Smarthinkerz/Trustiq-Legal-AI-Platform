@@ -226,9 +226,17 @@ describe('calendar feed and reminders', () => {
 
     const log = createLogger('error', true)
     const noon = new Date(); noon.setUTCHours(12)
-    const before = ctx.mails.length
-    await runDailyDigest(ctx.db, { configured: true, send: async (m) => { ctx.mails.push(m) } }, ctx.config, log, noon)
-    const mine = ctx.mails.slice(before).filter((m) => m.to === me.user.email)
+    // On PostgreSQL the test files share one database and run the digest at the same time; another
+    // file's run can claim this user first (and mail it to its own list). Release this user's claim
+    // and try again so only this file's run is checked.
+    let before = ctx.mails.length
+    let mine: unknown[] = []
+    for (let attempt = 0; attempt < 5 && !mine.length; attempt++) {
+      await ctx.db.query('UPDATE users SET last_digest_on = NULL WHERE id = $1', [me.user.id])
+      before = ctx.mails.length
+      await runDailyDigest(ctx.db, { configured: true, send: async (m) => { ctx.mails.push(m) } }, ctx.config, log, noon)
+      mine = ctx.mails.slice(before).filter((m) => m.to === me.user.email)
+    }
     expect(mine).toHaveLength(1)
     await runDailyDigest(ctx.db, { configured: true, send: async (m) => { ctx.mails.push(m) } }, ctx.config, log, noon)
     expect(ctx.mails.slice(before).filter((m) => m.to === me.user.email)).toHaveLength(1)
