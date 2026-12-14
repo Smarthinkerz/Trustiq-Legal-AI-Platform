@@ -13,7 +13,7 @@ import { renderArticle } from '../services/website'
 import { buildUpdate, jsonBody, optText, optUuid, queryParams, uuidParam } from '../lib/http'
 import { parseJsonObject } from '../services/legal-prompts'
 import { JURISDICTION_CODES, PRACTICE_AREA_IDS } from '../services/reference'
-import { assertCanOpenCase, assertCanUseAi, recordAiUsage } from '../services/usage'
+import { assertCanOpenCase, assertCanUseAi, lockFirmForCases, recordAiUsage } from '../services/usage'
 import { normalizeWriterResult, RESERVED_SLUGS, SLUG_RE, slugify, WRITER_ACTIONS, writerMessages } from '../services/website'
 import { caseActivity } from './cases'
 import { gulfDate, gulfToday } from '../lib/dates'
@@ -547,6 +547,8 @@ websiteRoutes.post('/leads/:id/convert', jsonBody(z.object({
     }
     let caseRow: { id: string; reference: string } | null = null
     if (b.case) {
+      await lockFirmForCases(q, org.id)
+      await assertCanOpenCase(q, org)
       const seq = await q.one('UPDATE organizations SET case_seq = case_seq + 1 WHERE id = $1 RETURNING case_seq', [org.id])
       const reference = `${gulfToday().slice(0, 4)}-${String(seq!.case_seq).padStart(4, '0')}`
       caseRow = (await q.one<{ id: string; reference: string }>(

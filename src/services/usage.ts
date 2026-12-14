@@ -31,6 +31,13 @@ export async function assertCanOpenCase(db: Queryable, org: Org) {
   }
 }
 
+// Takes the firm row lock for the rest of the caller's transaction, so requests that open cases at the
+// same moment are counted one after the other and cannot pass the plan's open case limit together.
+// Call it inside the transaction that writes the case, before the write.
+export async function lockFirmForCases(q: Queryable, orgId: string) {
+  await q.query('SELECT 1 FROM organizations WHERE id = $1 FOR UPDATE', [orgId])
+}
+
 export async function assertCanCreateDocument(db: Queryable, org: Org) {
   const limit = (await limitsOf(db, org)).documentsPerMonth
   if (limit === null) return
