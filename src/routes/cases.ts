@@ -5,7 +5,7 @@ import type { Queryable } from '../db'
 import { badRequest, notFound } from '../lib/errors'
 import { buildUpdate, jsonBody, likePattern, optText, optUuid, pageSchema, paged, queryParams, uuidParam } from '../lib/http'
 import { CURRENCIES, JURISDICTION_CODES, PRACTICE_AREA_IDS } from '../services/reference'
-import { assertCanOpenCase } from '../services/usage'
+import { assertCanOpenCase, lockFirmForCases } from '../services/usage'
 import { FEE_ARRANGEMENTS, matterFinancials } from '../services/matter-finance'
 import { conflictOverride, gateConflicts } from '../lib/conflict-gate'
 import { clientConflicts, logConflictCheck, opposingConflicts, type Blocking } from '../services/conflicts'
@@ -136,6 +136,10 @@ casesRoutes.post('/', jsonBody(createSchema), async (c) => {
   const blocking = await caseConflicts(db, org.id, { clientId: b.client_id, opposing: b.opposing_party, checkClient: true })
   const gate = gateConflicts(c, blocking, b.conflict_override)
   const kase = await db.tx(async (q) => {
+    if (b.status !== 'closed') {
+      await lockFirmForCases(q, org.id)
+      await assertCanOpenCase(q, org)
+    }
     const seq = await q.one('UPDATE organizations SET case_seq = case_seq + 1 WHERE id = $1 RETURNING case_seq', [org.id])
     const reference = `${gulfToday().slice(0, 4)}-${String(seq!.case_seq).padStart(4, '0')}`
     const row = await q.one(
@@ -182,7 +186,17 @@ casesRoutes.patch('/:id', jsonBody(updateSchema), async (c) => {
   if (b.status && b.status !== 'closed') sets.push('closed_on = NULL', 'retain_until = NULL', 'closed_by = NULL', 'closing_outcome = NULL')
   // A new fee or budget starts the 80% / 100% alerts again.
   if (b.fee_arrangement !== undefined || b.fee_amount !== undefined || b.budget_amount !== undefined) sets.push('budget_alert_level = 0')
-  const kase = await db.one(`UPDATE cases SET ${[...sets, 'updated_at = now()'].join(', ')} WHERE id = $1 AND org_id = $2 RETURNING *`, [id, org.id, ...values])
+  const kase = await db.tx(async (q) => {
+    // Reopening counts against the open case limit: check again under the firm lock, unless another
+    // request has already reopened this case.
+    if (current.status === 'closed' && b.status && b.status !== 'closed') {
+      await lockFirmForCases(q, org.id)
+      const now = await q.one('SELECT status FROM cases WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
+      if (!now) throw notFound('Case')
+      if (now.status === 'closed') await assertCanOpenCase(q, org)
+    }
+    return q.one(`UPDATE cases SET ${[...sets, 'updated_at = now()'].join(', ')} WHERE id = $1 AND org_id = $2 RETURNING *`, [id, org.id, ...values])
+  })
   if (b.status && b.status !== current.status) {
     await caseActivity(db, org.id, id, user.id, 'status_change', `Status changed from ${current.status} to ${b.status}`)
   }

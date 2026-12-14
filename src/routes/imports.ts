@@ -4,7 +4,8 @@ import { badRequest, paymentRequired } from '../lib/errors'
 import { buildRows, caseKey, existingClients, guessMapping, IMPORT_FIELDS, templateCsv, type ImportType } from '../services/bulk-import'
 import { SpreadsheetError, parseSpreadsheet } from '../services/spreadsheet'
 import { planOf } from '../lib/plans'
-import { usageThisMonth } from '../services/usage'
+import { lockFirmForCases, usageThisMonth } from '../services/usage'
+import type { Queryable } from '../db'
 import { caseActivity } from './cases'
 import { gulfToday } from '../lib/dates'
 
@@ -80,17 +81,17 @@ importsRoutes.post('/', async (c) => {
   const valid = results.filter((r) => !r.errors.length)
   const skipped: { row: number; reason: string }[] = results.filter((r) => r.errors.length).map((r) => ({ row: r.row, reason: r.errors.join('; ') }))
 
-  if (type === 'cases') {
-    // Respect the plan's open-case limit for the whole file before writing anything.
-    const limit = planOf(org).maxActiveCases
-    const opening = valid.filter((r) => r.values.status !== 'closed').length
-    if (limit !== null) {
-      const u = await usageThisMonth(db, org.id)
-      if (u.active_cases + opening > limit) {
-        throw paymentRequired('plan_limit_cases', `This file opens ${opening} cases but your plan allows ${limit} open cases (${u.active_cases} in use). Mark finished cases as closed in the sheet, or upgrade your plan.`)
-      }
+  // Respect the plan's open-case limit for the whole file before writing anything.
+  const caseLimit = planOf(org).maxActiveCases
+  const opening = type === 'cases' ? valid.filter((r) => r.values.status !== 'closed').length : 0
+  const assertRoomForFile = async (q: Queryable) => {
+    if (caseLimit === null || !opening) return
+    const u = await usageThisMonth(q, org.id)
+    if (u.active_cases + opening > caseLimit) {
+      throw paymentRequired('plan_limit_cases', `This file opens ${opening} cases but your plan allows ${caseLimit} open cases (${u.active_cases} in use). Mark finished cases as closed in the sheet, or upgrade your plan.`)
     }
   }
+  await assertRoomForFile(db)
 
   let created = 0
   let clientsCreated = 0
@@ -98,6 +99,11 @@ importsRoutes.post('/', async (c) => {
     // One import per firm at a time: a file submitted twice (or two files at once) must see the
     // clients and cases the other created, or both would insert the same rows.
     await q.query(`SELECT pg_advisory_xact_lock(hashtext('import:' || $1::text))`, [org.id])
+    // Count again under the firm lock: cases opened by other requests since the check above count too.
+    if (caseLimit !== null && opening) {
+      await lockFirmForCases(q, org.id)
+      await assertRoomForFile(q)
+    }
     const clients = await existingClients(q, org.id)
     if (type === 'clients') {
       for (const r of valid) {
