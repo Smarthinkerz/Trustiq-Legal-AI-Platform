@@ -2,7 +2,46 @@
 
 ## Run 2026-12-14 fourth run (Muscat, UTC+4)
 - Started: 2026-12-14 23:22 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-14 23:46 Muscat
+- State: FINISHED
+
+### Audited
+- No new instructions from Fathi on GitHub, no open pull requests or new issues at start.
+- Baseline on main b919b11: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps); PGlite 128 files, 589 passed, 18 PostgreSQL only skipped. No lint script in the repo.
+- Theme (next step 3): firm wide limits checked by a count then a write.
+  1. Gap found and fixed (#200): the plan's open case limit was counted before the transaction that writes the case. Two requests sent together could both pass and leave the firm over its limit: two new cases, two reopened cases, an enquiry converted into a case, or a spreadsheet import racing a case typed in by hand.
+  2. Monthly document limit: also a count then a write, but uploads run OCR between the check and the insert, so a lock would be held across slow work. The overshoot is at most the number of uploads sent at the same moment within one month. Left as is.
+  3. AI request limit: by design a soft limit (checked before the AI call, recorded after it), so requests already running can pass it slightly. Left as is.
+  4. 25 active API keys: count then insert, owner and admin only; two keys at once could make 26. Harmless sanity cap; left as is.
+- Theme (next step 4): role changes during long running requests. Imports and exports run in one request of a few seconds with the role read at the start; every following request re-reads the role. No gap worth a change.
+
+### Fixed and merged (merge commit, code only, CI green)
+- #200 Keep the open case limit when cases are opened at the same moment. New lockFirmForCases (firm row lock) in src/services/usage.ts; case create, reopen, enquiry conversion and case import count again inside their transaction under the lock (early check kept so error order is unchanged). Reopening skips the check when another request already reopened the same case. New test/case-limit-lock.test.ts (5 tests, 4 fail on old main). Local full suite on the branch: 129 files, 594 passed, 18 skipped. PR CI success; merged as c8afd20; main CI success.
+- No migrations, no environment variables, nothing payment related (plan limits and prices unchanged).
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from this environment. Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
+
+### Open pull requests
+- None.
+
+### Needs Fathi
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- Session idle limit: sessions last 14 days from sign in whatever the activity. Decide whether to add an inactivity limit; the agent can add it as code only.
+- Removed portal contacts cannot be invited again (decision from the 2026-12-12 run still open).
+- Renewal reminders and price notices retry fix, and the remaining subscription and invoice dash changes, still waiting for approval.
+- Empty value marker: a lone dash is still used for "nothing" in tables and pickers. Decide the replacement and the agent will apply it everywhere.
+- Payments adjacent multi step writes not reviewed for atomicity (expense delete touching invoice ZATCA fields, pay page, AI pack purchase): approve a review if wanted.
+- All other open items from the 2026-12-06 fourth run still stand.
+
+### Next steps for the next run
+1. Main CI was green on c8afd20; start from there.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, creating and reopening a case at the plan limit, Settings team, signed in devices, two factor sign in, a password reset, an enquiry and a signature.
+3. Next audit theme: other per firm counters and sequences outside the case sequence (invoice numbers are payments adjacent: read only; document and notice references, task numbering) for duplicates when created together.
+4. Then: client portal flows end to end (upload limits, shared documents, a removed contact's open session) for anything missed since the 2026-12-12 run.
+5. Apply Fathi's answers (idle limit, re-inviting removed portal contacts, empty value marker, retry fix, dashes) once given.
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-14 third run (Muscat, UTC+4)
 - Started: 2026-12-14 17:21 Muscat
