@@ -2,7 +2,45 @@
 
 ## Run 2026-12-14 third run (Muscat, UTC+4)
 - Started: 2026-12-14 17:21 Muscat
-- State: IN PROGRESS
+- Finished: 2026-12-14 18:05 Muscat
+- State: FINISHED
+
+### Audited
+- No new instructions from Fathi on GitHub, no open pull requests or new issues at start.
+- Baseline on main bb2c1ff: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps); PGlite 126 files, 582 passed, 18 PostgreSQL only skipped. No lint script in the repo.
+- Theme (next step 3): responses that clear the session cookie while a newer one is being set. loadSession clears the cookie whenever its session is not found, so a request sent with an old cookie that finishes after a new sign in could clear the new one. The window is a fraction of a second and needs a user action (sign out and sign in again, or a password reset, while another request is still running); the app does not poll, and a sign in never deletes the session it replaces. Left as is; noted for later if it is ever reported.
+- Theme (next step 4): API keys. No gap: the Settings form defaults to 365 days (90 days or no expiry selectable), last use time and address are shown, a key stops working as soon as its creator is removed or becomes a client user, read only keys are refused on every non GET request under /api/v1 in the middleware. Minor: the 25 active key limit is a count then insert (two keys created together could make 26); left as is.
+- New gap found while reading member management: the "keep at least one owner" check was a count then a separate update. Two owners demoting or removing each other at the same moment both passed and the firm was left with no owner. Fixed (#198).
+- Same pattern in team invitations: two invitations sent together could both take the last paid seat, and a refused replacement (staff to lawyer with no lawyer seat left) had already deleted the earlier invitation. Fixed (#199). Client portal invitations have no seat limit and a duplicate is harmless; left as is.
+
+### Fixed and merged (merge commit, code only, CI green)
+- #198 Member role changes and removals run in one transaction with the firm row locked and re-read the acting user's role; another active owner must remain. New test/keep-one-owner.test.ts (4 tests, 2 fail on old main). Merged as 73445d8; main CI success.
+- #199 Team invitation replace, seat check and insert in one transaction under the same lock. New test/invite-seats.test.ts (3 tests, 2 fail on old main). Merged as b919b11; main CI success.
+- No migrations, no environment variables, nothing payment related (seat counts and prices unchanged).
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from this environment. Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- None.
+
+### Needs Fathi
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- Session idle limit: sessions last 14 days from sign in whatever the activity. Decide whether to add an inactivity limit; the agent can add it as code only.
+- Removed portal contacts cannot be invited again (decision from the 2026-12-12 run still open).
+- Renewal reminders and price notices retry fix, and the remaining subscription and invoice dash changes, still waiting for approval.
+- Empty value marker: a lone dash is still used for "nothing" in tables and pickers. Decide the replacement and the agent will apply it everywhere.
+- Payments adjacent multi step writes not reviewed for atomicity (expense delete touching invoice ZATCA fields, pay page, AI pack purchase): approve a review if wanted.
+- All other open items from the 2026-12-06 fourth run still stand.
+
+### Next steps for the next run
+1. Main CI was green on b919b11; start from there.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, Settings team (role change, remove member, invite with seats), signed in devices, two factor sign in, a password reset, an enquiry and a signature.
+3. Next audit theme: other firm wide limits checked by a count then a write (cases, documents and AI request limits per plan, the 25 API key limit, library sources, website pages); apply the firm row lock where a limit can be passed by requests sent together and it is cheap.
+4. Then: owner and admin only settings reachable by a user whose role changed during the request (the session loads the role once per request; check long running routes such as imports and exports).
+5. Apply Fathi's answers (idle limit, re-inviting removed portal contacts, empty value marker, retry fix, dashes) once given.
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-14 second run (Muscat, UTC+4)
 - Started: 2026-12-14 11:21 Muscat
