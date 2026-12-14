@@ -166,6 +166,7 @@ To run several instances behind a load balancer, set `RATE_LIMIT_STORE=db` on al
 
 - Passwords hashed with bcrypt (cost 12); account lockout after repeated failures; per-IP rate limits on auth endpoints
 - HttpOnly, SameSite=Lax, Secure (in production) session cookies backed by revocable DB sessions; password changes and resets revoke other sessions
+- Signed in devices: Settings, Profile lists each active session (browser, system, IP address, last activity) and lets the user sign out one device or every other device (`GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id`, `POST /api/auth/sessions/sign-out-others`)
 - Strict Content-Security-Policy (no inline scripts, no third-party script origins); Font Awesome and CSS are self-hosted
 - Cross-origin state-changing requests rejected; request body size limits; uploads validated by content signature, not file extension
 - Every query is scoped to the caller's organization, and tenant isolation is covered by tests
