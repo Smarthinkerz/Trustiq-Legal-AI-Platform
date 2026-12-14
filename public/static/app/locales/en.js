@@ -2655,7 +2655,7 @@ export default {
   'security.now_enabled': 'Two-step verification is now on.',
   'security.recovery_left': '{n} recovery codes left.',
   'security.disable': 'Turn off two-step verification',
-  'security.disable_help': 'Enter your password and a current code to turn it off.',
+  'security.disable_help': 'Enter your password and either a current code from your authenticator app or one of your recovery codes to turn it off.',
   'security.disabled': 'Two-step verification turned off.',
   'security.step_app': 'Install an authenticator app on your phone.',
   'security.step_scan': 'Scan this QR code (or enter the key below).',

@@ -151,7 +151,8 @@ authRoutes.post('/login/mfa', jsonBody(z.object({ mfa_token: z.string().min(20).
   const t = await db.one(
     `SELECT t.user_id, t.org_id, t.email, u.totp_secret, u.totp_recovery_codes, u.failed_logins, u.locked_until
        FROM auth_tokens t JOIN users u ON u.id = t.user_id
-      WHERE t.id = $1 AND t.kind = 'mfa' AND t.used_at IS NULL AND t.expires_at > now() AND u.deactivated_at IS NULL`,
+      WHERE t.id = $1 AND t.kind = 'mfa' AND t.used_at IS NULL AND t.expires_at > now() AND u.deactivated_at IS NULL
+        AND u.totp_enabled_at IS NOT NULL`,
     [hashToken(mfa_token)])
   if (!t) throw unauthorized('Your sign-in session expired. Please sign in again.')
   if (t.locked_until && new Date(t.locked_until).getTime() > Date.now()) throw lockedError()
@@ -284,11 +285,30 @@ authRoutes.post('/2fa/disable', jsonBody(z.object({ password: z.string().min(1),
   rateLimit(c, '2fa')
   const body = c.req.valid('json')
   const { db } = c.get('deps')
-  const row = await db.one('SELECT password_hash, totp_secret, totp_enabled_at FROM users WHERE id = $1', [user.id])
+  const row = await db.one('SELECT password_hash, totp_secret, totp_enabled_at, totp_recovery_codes FROM users WHERE id = $1', [user.id])
   if (!row!.totp_enabled_at) throw badRequest('Two-factor authentication is not enabled.')
   if (!(await verifyPassword(body.password, row!.password_hash))) throw badRequest('Current password is incorrect.')
-  if (!verifyTotp(row!.totp_secret, body.code)) throw badRequest('That code is not correct.')
-  await db.query('UPDATE users SET totp_enabled_at = NULL, totp_secret = NULL, totp_recovery_codes = NULL WHERE id = $1', [user.id])
+  // An app code or, for someone who lost their phone, one of their recovery codes.
+  const totpStep = matchTotpStep(row!.totp_secret, body.code)
+  const hashed = hashToken(body.code.toUpperCase().replace(/\s/g, ''))
+  if (totpStep === null && !(row!.totp_recovery_codes ?? []).includes(hashed)) throw badRequest('That code is not correct.')
+  const turnedOff = await db.tx(async (q) => {
+    if (totpStep !== null) {
+      // The same used step record as sign in: a code that already signed in (or was seen
+      // by someone holding this session) cannot also turn two-factor off, and the reverse.
+      const fresh = await q.query(
+        `INSERT INTO auth_tokens (id, kind, org_id, user_id, email, expires_at, used_at) VALUES ($1, 'mfa', $2, $3, $4, now() + interval '5 minutes', now())
+           ON CONFLICT (id) DO NOTHING RETURNING id`,
+        [hashToken(`totp-step:${user.id}:${totpStep}`), user.org_id, user.id, user.email])
+      if (!fresh.length) throw badRequest(CODE_ALREADY_USED)
+    }
+    const rows = await q.query(
+      `UPDATE users SET totp_enabled_at = NULL, totp_secret = NULL, totp_recovery_codes = NULL
+        WHERE id = $1 AND totp_enabled_at IS NOT NULL AND ($2::text IS NULL OR $2 = ANY(totp_recovery_codes)) RETURNING id`,
+      [user.id, totpStep === null ? hashed : null])
+    return rows.length > 0
+  })
+  if (!turnedOff) throw badRequest(totpStep === null ? 'That code is not correct.' : 'Two-factor authentication is not enabled.')
   await audit(c, 'auth.2fa_disabled', 'user', user.id)
   return c.json({ ok: true })
 })

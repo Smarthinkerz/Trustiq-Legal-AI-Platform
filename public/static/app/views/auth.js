@@ -88,7 +88,7 @@ export async function loginView(root, { query }) {
 function mfaStep(root, mfaToken, next) {
   render(root, shell(t('security.verify_title'), t('security.verify_subtitle'), html`
     <form data-form="mfa" class="space-y-4" novalidate>
-      ${inputField({ name: 'code', label: t('security.code'), required: true, hint: t('security.recovery_hint'), attrs: 'autocomplete="one-time-code" inputmode="numeric" dir="ltr" autofocus' })}
+      ${inputField({ name: 'code', label: t('security.code'), required: true, hint: t('security.recovery_hint'), attrs: 'autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" dir="ltr" autofocus' })}
       <button type="submit" class="btn btn-primary w-full py-2.5">${t('security.verify')}</button>
     </form>`,
     html`<a href="#/login" data-action="restart" class="font-semibold text-brand-600 hover:underline">${t('auth.back_to_sign_in')}</a>`))
