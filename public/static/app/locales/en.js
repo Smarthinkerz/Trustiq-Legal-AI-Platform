@@ -2195,6 +2195,7 @@ export default {
   'error.invalid_value': 'Please check this value.',
   'error.conflict': 'This already exists.',
   'error.unsupported_value': 'One of the values could not be saved. Check the text, dates and numbers, then try again.',
+  'error.demo_resetting': 'The sample data is being reset. Reload the page in a moment.',
   'error.client_has_financial_records': 'This client has invoices or client funds records, so it cannot be deleted. Archive the client instead.',
   'error.unauthorized': 'Please sign in to continue.',
   'error.forbidden': 'You do not have permission to do that.',

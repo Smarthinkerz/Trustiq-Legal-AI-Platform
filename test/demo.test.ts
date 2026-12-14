@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { registered, setup } from './helpers'
 import { canonicalDemoCode, isReferralShaped, validateDemoCode } from '../src/services/hub-demo'
-import { sweepDemoFirms } from '../src/services/demo'
+import { createDemoFirm, sweepDemoFirms } from '../src/services/demo'
 
 // Invented test codes; real hire codes never appear in the repository.
 const GOOD = 'DM-ABCD-EFGH-JKMN'
@@ -238,6 +238,27 @@ describe('inside a demo firm', () => {
     expect(me.status).toBe(200)
     expect(me.data.org.id).toBe(won.data.org.id)
     expect((await b.get('/api/clients')).status).toBe(200)
+  })
+
+  it('keeps the browser signed in when a request arrives while a reset is moving the session', async () => {
+    const { b, r } = await demoSignIn()
+    const oldOrg = r.data.org.id
+    // What a reset does first: a fresh demo firm, and the session row moved to it.
+    const fresh = await createDemoFirm(ctx.db, { hireName: 'Test Hire', locale: 'en', expires: new Date(Date.now() + 3600_000) })
+    await ctx.db.query('UPDATE demo_sessions SET org_id = $2, user_id = $3 WHERE org_id = $1 AND ended_at IS NULL', [oldOrg, fresh.orgId, fresh.userId])
+    const cookies = new Map(b.jar)
+    for (const res of [await b.post('/api/demo/reset'), await b.get('/api/clients')]) {
+      expect(res.status).toBe(409)
+      expect(res.data.error.code).toBe('demo_resetting')
+    }
+    expect(b.jar).toEqual(cookies)
+    const [row] = await ctx.db.query('SELECT ended_at FROM demo_sessions WHERE org_id = $1', [fresh.orgId])
+    expect(row.ended_at).toBeNull()
+    // A firm whose session has really ended still ends the browser's demo.
+    await ctx.db.query('UPDATE demo_sessions SET org_id = $1, ended_at = now() WHERE org_id = $2', [oldOrg, fresh.orgId])
+    const ended = await b.get('/api/clients')
+    expect(ended.status).toBe(401)
+    expect(ended.data.error.code).toBe('demo_ended')
   })
 
   it('ends at the next request once the Hub revokes the code, and keeps the session log', async () => {
