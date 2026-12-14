@@ -101,7 +101,7 @@ ${JURISDICTIONS.map((j) => j.name).join('; ')}. Currencies, VAT, weekends and co
 The whole interface works in English and Arabic (right-to-left); switch with the language button. Documents and AI answers can be in either language.
 
 ## Security and data
-Role-based access, two-step verification with authenticator apps and recovery codes, a complete audit log (sign-ins, edits, downloads, exports, AI use), encrypted connections, secure sessions and brute-force protection. Each firm's data is separate; firms can export their data at any time. Customer data is not used to train AI models. Terms: ${contact.appUrl}/terms. Privacy: ${contact.appUrl}/privacy.
+Role-based access, two-step verification with authenticator apps and recovery codes, a complete audit log (sign-ins, edits, downloads, exports, AI use), encrypted connections, secure sessions (Settings, Profile lists every signed in device and can sign any of them out) and brute-force protection. Each firm's data is separate; firms can export their data at any time. Customer data is not used to train AI models. Terms: ${contact.appUrl}/terms. Privacy: ${contact.appUrl}/privacy.
 
 ## Support
 Email ${contact.supportEmail} for help, ${contact.salesEmail} for pricing, demos and Enterprise.

@@ -5,9 +5,10 @@ import { z } from 'zod'
 import QRCode from 'qrcode'
 import { audit, auth, clientIp, type AppEnv, type Ctx } from '../context'
 import { DUMMY_HASH, hashPassword, hashToken, newToken, verifyPassword } from '../lib/crypto'
-import { badRequest, conflict, forbidden, HttpError, tooMany, unauthorized } from '../lib/errors'
+import { badRequest, conflict, forbidden, HttpError, notFound, tooMany, unauthorized } from '../lib/errors'
 import { isPlatformAdmin, isPlatformAdminEmail } from '../lib/platform-admin'
 import { jsonBody } from '../lib/http'
+import { describeUserAgent } from '../lib/user-agent'
 import type { Queryable } from '../db'
 import { planOf, subscriptionExpired, TRIAL_DAYS, trialExpired } from '../lib/plans'
 import { matchTotpStep, newRecoveryCodes, newTotpSecret, otpauthUri, verifyTotp } from '../lib/totp'
@@ -196,6 +197,51 @@ authRoutes.post('/logout', async (c) => {
 })
 
 authRoutes.get('/me', async (c) => c.json(await mePayload(c)))
+
+// ---- Signed in devices ----
+// A session id is a token hash; only a short handle of it is exposed, never the whole value.
+
+const SESSION_HANDLE = /^[0-9a-f]{16}$/
+
+authRoutes.get('/sessions', async (c) => {
+  const { user } = auth(c)
+  const current = c.get('sessionId')
+  if (!current) throw unauthorized('Sign in to see your devices.')
+  const rows = await c.get('deps').db.query(
+    `SELECT id, created_at, last_seen_at, ip, user_agent FROM sessions
+      WHERE user_id = $1 AND expires_at > now() ORDER BY (id = $2) DESC, last_seen_at DESC LIMIT 100`, [user.id, current])
+  return c.json({
+    items: rows.map((s) => ({
+      id: (s.id as string).slice(0, 16), current: s.id === current, created_at: s.created_at, last_seen_at: s.last_seen_at,
+      ip: s.ip ?? null, ...describeUserAgent(s.user_agent)
+    }))
+  })
+})
+
+// Signs out every other device; this one stays signed in.
+authRoutes.post('/sessions/sign-out-others', async (c) => {
+  const { user } = auth(c)
+  const current = c.get('sessionId')
+  if (!current) throw unauthorized('Sign in to manage your devices.')
+  const rows = await c.get('deps').db.query('DELETE FROM sessions WHERE user_id = $1 AND id <> $2 RETURNING id', [user.id, current])
+  await audit(c, 'auth.sessions_revoked', 'user', user.id, { count: rows.length })
+  return c.json({ ok: true, signed_out: rows.length })
+})
+
+// Signs out one other device. To sign out of this device, use /logout.
+authRoutes.delete('/sessions/:handle', async (c) => {
+  const { user } = auth(c)
+  const current = c.get('sessionId')
+  if (!current) throw unauthorized('Sign in to manage your devices.')
+  const handle = c.req.param('handle')
+  if (!SESSION_HANDLE.test(handle)) throw notFound('Session')
+  if (current.startsWith(handle)) throw badRequest('This is the device you are using. Sign out from the menu instead.')
+  const rows = await c.get('deps').db.query(
+    'DELETE FROM sessions WHERE user_id = $1 AND id <> $2 AND left(id, 16) = $3 RETURNING id', [user.id, current, handle])
+  if (!rows.length) throw notFound('Session')
+  await audit(c, 'auth.session_revoked', 'user', user.id, { count: rows.length })
+  return c.json({ ok: true })
+})
 
 authRoutes.patch('/me', jsonBody(z.object({ name: name.optional(), locale: locale.optional(), notify_email: z.boolean().optional(), hijri_dates: z.enum(['auto', 'on', 'off']).optional() })), async (c) => {
   const { user } = auth(c)

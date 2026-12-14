@@ -42,9 +42,10 @@ export { profile as profileTab }
 async function profile(root, { isCurrent, rerender, query } = {}) {
   const { user } = store.me
   const client = user.role === 'client'
-  const [prefs, google] = await Promise.all([
+  const [prefs, google, sessions] = await Promise.all([
     api.get('/api/auth/preferences'),
-    client ? null : api.get('/api/integrations/google').catch(() => null)
+    client ? null : api.get('/api/integrations/google').catch(() => null),
+    api.get('/api/auth/sessions').catch(() => null)
   ])
   if (isCurrent && !isCurrent()) return
   // Result of the Google consent screen, reported once.
@@ -83,6 +84,7 @@ async function profile(root, { isCurrent, rerender, query } = {}) {
           <button class="btn btn-danger-ghost" data-action="disable-2fa">${t('security.disable')}</button>`
         : html`<button class="btn btn-primary" data-action="enable-2fa"><i class="fas fa-lock"></i>${t('security.enable')}</button>`}
       </section>
+      ${sessions ? devicesSection(sessions.items) : ''}
       <section class="card card-pad space-y-5">
         <div>
           <h2 class="font-semibold mb-1"><i class="fas fa-bell text-slate-400 me-1"></i>${t('prefs.notifications')}</h2>
@@ -144,6 +146,18 @@ async function profile(root, { isCurrent, rerender, query } = {}) {
           }
         })
       },
+      'sign-out-device': async (el) => {
+        if (!(await confirmDialog(t('sessions.sign_out_confirm'), { danger: false }))) return
+        busy(el, async () => {
+          try { await api.del(`/api/auth/sessions/${el.dataset.id}`); toast(t('sessions.signed_out_one')); again() } catch (err) { showError(err); again() }
+        })
+      },
+      'sign-out-others': async (el) => {
+        if (!(await confirmDialog(t('sessions.sign_out_others_confirm'), { danger: false }))) return
+        busy(el, async () => {
+          try { const r = await api.post('/api/auth/sessions/sign-out-others'); toast(t('sessions.signed_out_others', { n: fmtNumber(r.signed_out) })); again() } catch (err) { showError(err) }
+        })
+      },
       'calendar-token': async (el) => {
         if (prefs.calendar_url && !(await confirmDialog(t('prefs.calendar_reset_confirm'), { danger: false }))) return
         busy(el, async () => {
@@ -197,6 +211,28 @@ async function profile(root, { isCurrent, rerender, query } = {}) {
       })
     }
   })
+}
+
+// Devices signed in to this account, with a way to sign out the ones that are not this device.
+function devicesSection(items) {
+  const others = items.filter((s) => !s.current).length
+  const device = (s) => s.browser && s.os ? t('sessions.device', { browser: s.browser, os: s.os })
+    : s.browser || s.os || t('sessions.unknown_device')
+  return html`<section class="card card-pad lg:col-span-2" data-devices>
+    <h2 class="font-semibold mb-1"><i class="fas fa-laptop text-slate-400 me-1"></i>${t('sessions.title')}</h2>
+    <p class="text-sm text-slate-500 mb-4">${t('sessions.help')}</p>
+    <ul class="divide-y divide-slate-100">
+      ${items.map((s) => html`<li class="py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-sm font-medium">${device(s)}${s.current ? html` <span class="badge bg-emerald-100 text-emerald-800 ms-1">${t('sessions.this_device')}</span>` : ''}</p>
+          <p class="text-xs text-slate-500">${s.ip ? html`<span dir="ltr">${s.ip}</span> · ` : ''}${t('sessions.last_active', { when: fmtRelative(s.last_seen_at) })} · ${t('sessions.signed_in', { when: fmtDate(s.created_at) })}</p>
+        </div>
+        ${s.current ? '' : html`<button class="btn btn-ghost btn-sm text-red-600" data-action="sign-out-device" data-id="${s.id}">${t('sessions.sign_out')}</button>`}
+      </li>`)}
+    </ul>
+    ${others ? html`<div class="mt-4"><button class="btn btn-outline btn-sm" data-action="sign-out-others"><i class="fas fa-right-from-bracket"></i>${t('sessions.sign_out_others')}</button></div>`
+      : html`<p class="text-xs text-slate-500 mt-2">${t('sessions.only_this')}</p>`}
+  </section>`
 }
 
 function openTwoFactorSetup(onDone) {
