@@ -131,14 +131,19 @@ orgRoutes.post('/invites', jsonBody(z.object({
   const { db, mailer, config, log } = c.get('deps')
   if (isPlatformAdminEmail(config, email)) throw forbidden('This email address cannot be invited. Ask the person to register their own account.')
   if (await db.one('SELECT 1 FROM users WHERE lower(email) = $1', [email])) throw conflict('A user with this email already exists.')
-  // Replaces an earlier team invitation to the same address; a pending client portal invitation is left alone.
-  await db.query(`DELETE FROM auth_tokens WHERE org_id = $1 AND kind = 'invite' AND role <> 'client' AND lower(email) = $2 AND used_at IS NULL`, [org.id, email])
-  await assertSeatAvailable(db, org.id, role)
   const token = newToken()
-  await db.query(
-    `INSERT INTO auth_tokens (id, kind, org_id, email, role, created_by, expires_at) VALUES ($1, 'invite', $2, $3, $4, $5, $6)`,
-    [hashToken(token), org.id, email, role, user.id, new Date(Date.now() + INVITE_DAYS * 86400_000)]
-  )
+  // One step, with the firm row locked like member changes: two invitations sent together cannot both
+  // take the last seat, and a refused replacement leaves the earlier invitation in place.
+  await db.tx(async (q) => {
+    await q.query('SELECT id FROM organizations WHERE id = $1 FOR UPDATE', [org.id])
+    // Replaces an earlier team invitation to the same address; a pending client portal invitation is left alone.
+    await q.query(`DELETE FROM auth_tokens WHERE org_id = $1 AND kind = 'invite' AND role <> 'client' AND lower(email) = $2 AND used_at IS NULL`, [org.id, email])
+    await assertSeatAvailable(q, org.id, role)
+    await q.query(
+      `INSERT INTO auth_tokens (id, kind, org_id, email, role, created_by, expires_at) VALUES ($1, 'invite', $2, $3, $4, $5, $6)`,
+      [hashToken(token), org.id, email, role, user.id, new Date(Date.now() + INVITE_DAYS * 86400_000)]
+    )
+  })
   const inviteUrl = `${config.appUrl}/app#/accept-invite?token=${token}`
   let emailed = false
   if (mailer.configured) {
