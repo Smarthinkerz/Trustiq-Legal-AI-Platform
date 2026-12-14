@@ -11,6 +11,7 @@ import { API_KEY_PREFIX } from '../middleware/session'
 import { randomBytes } from 'node:crypto'
 import { gulfToday } from '../lib/dates'
 import { isPlatformAdminEmail } from '../lib/platform-admin'
+import type { Queryable } from '../db'
 
 const INVITE_DAYS = 7
 const LOGO_MAX_BYTES = 1024 * 1024
@@ -42,6 +43,24 @@ orgRoutes.patch('/', jsonBody(z.object({
 
 // ---- Members ----
 
+// Role changes and removals of one firm run one at a time (the firm row is locked), and are checked
+// against the roles as they are now, not as they were when the request started. Otherwise two owners
+// demoting or removing each other at the same moment could both pass the "another owner remains"
+// check and leave the firm with no owner.
+async function lockMemberChange(q: Queryable, orgId: string, actorId: string, targetId: string) {
+  await q.query('SELECT id FROM organizations WHERE id = $1 FOR UPDATE', [orgId])
+  const [actor] = await q.query(`SELECT role FROM users WHERE id = $1 AND org_id = $2 AND deactivated_at IS NULL`, [actorId, orgId])
+  if (!actor || !['owner', 'admin'].includes(actor.role)) throw forbidden('You do not have permission to manage the team.')
+  const [target] = await q.query(`SELECT id, role FROM users WHERE id = $1 AND org_id = $2 AND role <> 'client' AND deactivated_at IS NULL`, [targetId, orgId])
+  if (!target) throw notFound('Member')
+  return { actorRole: actor.role as string, target: target as { id: string; role: string } }
+}
+
+async function assertAnotherOwner(q: Queryable, orgId: string, exceptId: string, message: string) {
+  const [{ n }] = await q.query(`SELECT count(*)::int AS n FROM users WHERE org_id = $1 AND role = 'owner' AND deactivated_at IS NULL AND id <> $2`, [orgId, exceptId])
+  if (n < 1) throw badRequest(message)
+}
+
 // The firm's team. Client portal logins are managed on each client's page, not here.
 orgRoutes.get('/members', async (c) => {
   const { org } = auth(c)
@@ -57,17 +76,16 @@ orgRoutes.patch('/members/:id', jsonBody(z.object({ role: z.enum(['owner', 'admi
   const id = uuidParam(c.req.param('id'), 'Member')
   const { role } = c.req.valid('json')
   const { db } = c.get('deps')
-  const target = await db.one(`SELECT id, role FROM users WHERE id = $1 AND org_id = $2 AND role <> 'client' AND deactivated_at IS NULL`, [id, org.id])
-  if (!target) throw notFound('Member')
-  // Only owners can grant or remove the owner role.
-  if ((role === 'owner' || target.role === 'owner') && user.role !== 'owner') throw forbidden('Only an owner can change owner access.')
-  // Moving between a lawyer seat and a support seat needs a free seat of the new kind.
-  if (seatKind(role) !== seatKind(target.role)) await assertSeatAvailable(db, org.id, role)
-  if (target.role === 'owner' && role !== 'owner') {
-    const [{ n }] = await db.query(`SELECT count(*)::int AS n FROM users WHERE org_id = $1 AND role = 'owner' AND deactivated_at IS NULL`, [org.id])
-    if (n <= 1) throw badRequest('The organization must keep at least one owner.')
-  }
-  await db.query('UPDATE users SET role = $2, updated_at = now() WHERE id = $1', [id, role])
+  const target = await db.tx(async (q) => {
+    const { actorRole, target } = await lockMemberChange(q, org.id, user.id, id)
+    // Only owners can grant or remove the owner role.
+    if ((role === 'owner' || target.role === 'owner') && actorRole !== 'owner') throw forbidden('Only an owner can change owner access.')
+    // Moving between a lawyer seat and a support seat needs a free seat of the new kind.
+    if (seatKind(role) !== seatKind(target.role)) await assertSeatAvailable(q, org.id, role)
+    if (target.role === 'owner' && role !== 'owner') await assertAnotherOwner(q, org.id, id, 'The organization must keep at least one owner.')
+    await q.query('UPDATE users SET role = $2, updated_at = now() WHERE id = $1', [id, role])
+    return target
+  })
   await audit(c, 'member.role_changed', 'user', id, { from: target.role, to: role })
   return c.json({ ok: true })
 })
@@ -78,12 +96,14 @@ orgRoutes.delete('/members/:id', async (c) => {
   const id = uuidParam(c.req.param('id'), 'Member')
   if (id === user.id) throw badRequest('You cannot remove yourself.')
   const { db } = c.get('deps')
-  const target = await db.one(`SELECT id, role FROM users WHERE id = $1 AND org_id = $2 AND role <> 'client' AND deactivated_at IS NULL`, [id, org.id])
-  if (!target) throw notFound('Member')
-  if (target.role === 'owner' && user.role !== 'owner') throw forbidden('Only an owner can remove another owner.')
-  // Deactivate rather than delete so authorship and the audit trail stay intact.
-  await db.query('UPDATE users SET deactivated_at = now(), updated_at = now() WHERE id = $1', [id])
-  await db.query('DELETE FROM sessions WHERE user_id = $1', [id])
+  await db.tx(async (q) => {
+    const { actorRole, target } = await lockMemberChange(q, org.id, user.id, id)
+    if (target.role === 'owner' && actorRole !== 'owner') throw forbidden('Only an owner can remove another owner.')
+    if (target.role === 'owner') await assertAnotherOwner(q, org.id, id, 'The organization must keep at least one owner.')
+    // Deactivate rather than delete so authorship and the audit trail stay intact.
+    await q.query('UPDATE users SET deactivated_at = now(), updated_at = now() WHERE id = $1', [id])
+    await q.query('DELETE FROM sessions WHERE user_id = $1', [id])
+  })
   await audit(c, 'member.deactivated', 'user', id)
   return c.json({ ok: true })
 })
