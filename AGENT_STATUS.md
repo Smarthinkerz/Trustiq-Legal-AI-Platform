@@ -2,7 +2,47 @@
 
 ## Run 2026-12-14 second run (Muscat, UTC+4)
 - Started: 2026-12-14 11:21 Muscat
-- State: RUNNING
+- Finished: 2026-12-14 12:15 Muscat
+- State: FINISHED
+
+### Audited
+- No new instructions from Fathi on GitHub, no open pull requests or issues at start.
+- Baseline on main 664f393: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps); PGlite 125 files, 576 passed, 18 PostgreSQL only skipped. No lint script in the repo.
+- Theme (next step 3): session handling. No gap in role changes or removal from a firm (every request re-reads the user, role and deactivated_at; removal deletes sessions). Sessions are 14 days absolute with no idle limit (left as is; see Needs Fathi). Calendar feed refuses deactivated users; it is not rotated on password reset (left as is, the user can reset it in Settings). Gap found: sessions stored browser and IP but users could not see or end them. Fixed (#195).
+- Theme (next step 4): invites when the address already has an account elsewhere. No gap: refused at invite time with a clear message; a race at acceptance rolls back without spending the invitation (one account per address is a product rule).
+- Spot check of UPDATE and DELETE statements without org_id on the first line: all scoped on the following line.
+- platform.test.ts digest race (next step 3): same mechanism as #194; fixed before it flakes (#196).
+- Main CI on 3006a7a (after #196) failed in test/demo.test.ts: the second of two demo resets got 401 instead of 409. Root cause is an app bug, not the test: a request reaching the demo guard while a reset was moving the session ended the demo and cleared the session and access code cookies. Fixed (#197).
+
+### Fixed and merged (merge commit, code only, CI green)
+- #196 Platform digest test releases its own claim and retries (test only). Merged as 3006a7a.
+- #195 Signed in devices: Settings, Profile lists active sessions (browser and system, IP, last activity, sign in date), marks this device, signs out one other device or all others. GET /api/auth/sessions, DELETE /api/auth/sessions/:id (16 character handle), POST /api/auth/sessions/sign-out-others; audited; English and Arabic; README and in app help updated. New test/active-sessions.test.ts (5 tests). Checked in a browser on a local server. Merged as b5d8070 (main CI success).
+- #197 Demo guard answers 409 demo_resetting (cookies untouched) for a demo firm being replaced by a reset; a really ended session still gets demo_ended. New deterministic test fails on old main. Merged as bb2c1ff.
+- No migrations, no environment variables, nothing payment related.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from this environment (connection fails at the proxy). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- None.
+
+### Needs Fathi
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- Session idle limit: sessions last 14 days from sign in whatever the activity. Decide whether to add an inactivity limit (for example sign out after 24 hours or 7 days without use); the agent can add it as code only.
+- Removed portal contacts cannot be invited again (decision from the 2026-12-12 run still open).
+- Renewal reminders and price notices retry fix, and the remaining subscription and invoice dash changes, still waiting for approval.
+- Empty value marker: a lone dash is still used for "nothing" in tables and pickers. Decide the replacement and the agent will apply it everywhere.
+- Payments adjacent multi step writes not reviewed for atomicity (expense delete touching invoice ZATCA fields, pay page, AI pack purchase): approve a review if wanted.
+- All other open items from the 2026-12-06 fourth run still stand.
+
+### Next steps for the next run
+1. Confirm main CI on bb2c1ff is green; start from there.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, Settings signed in devices (sign out another device), a demo reset double click, two factor sign in, a password reset, an enquiry and a signature.
+3. Next audit theme: other requests that can clear cookies or end a session while a related change is in flight (loadSession clears the cookie whenever its session is not found; check sign in, demo access and invite acceptance responses that set a new cookie while an older request is still running).
+4. Then: API keys (expiry defaults, revoke on member removal, read only enforcement on every write route under /api/v1, last used shown in Settings).
+5. Apply Fathi's answers (idle limit, re-inviting removed portal contacts, empty value marker, retry fix, dashes) once given.
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-14 (Muscat, UTC+4)
 - Started: 2026-12-14 05:21 Muscat
