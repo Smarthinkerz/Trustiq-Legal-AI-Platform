@@ -18,6 +18,7 @@
 - #196 Platform digest test releases its own claim and retries (test only). Merged as 3006a7a.
 - #195 Signed in devices: Settings, Profile lists active sessions (browser and system, IP, last activity, sign in date), marks this device, signs out one other device or all others. GET /api/auth/sessions, DELETE /api/auth/sessions/:id (16 character handle), POST /api/auth/sessions/sign-out-others; audited; English and Arabic; README and in app help updated. New test/active-sessions.test.ts (5 tests). Checked in a browser on a local server. Merged as b5d8070 (main CI success).
 - #197 Demo guard answers 409 demo_resetting (cookies untouched) for a demo firm being replaced by a reset; a really ended session still gets demo_ended. New deterministic test fails on old main. Merged as bb2c1ff.
+- Main CI on bb2c1ff (all three merged): success.
 - No migrations, no environment variables, nothing payment related.
 
 ### Verified live
@@ -36,7 +37,7 @@
 - All other open items from the 2026-12-06 fourth run still stand.
 
 ### Next steps for the next run
-1. Confirm main CI on bb2c1ff is green; start from there.
+1. Main CI was green on bb2c1ff; start from there.
 2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, Settings signed in devices (sign out another device), a demo reset double click, two factor sign in, a password reset, an enquiry and a signature.
 3. Next audit theme: other requests that can clear cookies or end a session while a related change is in flight (loadSession clears the cookie whenever its session is not found; check sign in, demo access and invite acceptance responses that set a new cookie while an older request is still running).
 4. Then: API keys (expiry defaults, revoke on member removal, read only enforcement on every write route under /api/v1, last used shown in Settings).
