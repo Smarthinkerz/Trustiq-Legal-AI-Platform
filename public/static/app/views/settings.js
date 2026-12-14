@@ -134,7 +134,7 @@ async function profile(root, { isCurrent, rerender, query } = {}) {
           body: html`<form data-form="off" class="space-y-4" novalidate>
             <p class="text-sm text-slate-600">${t('security.disable_help')}</p>
             ${inputField({ name: 'password', label: t('settings.current_password'), type: 'password', required: true, attrs: 'autocomplete="current-password" dir="ltr"' })}
-            ${inputField({ name: 'code', label: t('security.code'), required: true, attrs: 'autocomplete="one-time-code" inputmode="numeric" dir="ltr"' })}
+            ${inputField({ name: 'code', label: t('security.code'), required: true, attrs: 'autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" dir="ltr"' })}
             ${formActions(t('security.disable'))}
           </form>`,
           forms: {

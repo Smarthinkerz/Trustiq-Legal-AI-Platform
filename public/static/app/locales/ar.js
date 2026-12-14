@@ -2655,7 +2655,7 @@ export default {
   'security.now_enabled': 'تم تفعيل التحقق بخطوتين.',
   'security.recovery_left': 'تبقى {n} من رموز الاسترداد.',
   'security.disable': 'إيقاف التحقق بخطوتين',
-  'security.disable_help': 'أدخل كلمة المرور ورمزًا حاليًا لإيقافه.',
+  'security.disable_help': 'أدخل كلمة المرور ورمزًا حاليًا من تطبيق المصادقة أو أحد رموز الاسترداد لإيقافه.',
   'security.disabled': 'تم إيقاف التحقق بخطوتين.',
   'security.step_app': 'ثبّت تطبيق مصادقة على هاتفك.',
   'security.step_scan': 'امسح رمز QR هذا (أو أدخل المفتاح أدناه).',
