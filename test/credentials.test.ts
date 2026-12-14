@@ -125,9 +125,16 @@ describe('powers of attorney and IDs', () => {
     await c.post('/api/credentials', { client_id: client.id, kind: 'power_of_attorney', expires_on: gulfDay(5) })
     await c.post('/api/credentials', { client_id: client.id, kind: 'trade_licence', expires_on: gulfDay(90) })
     const noon = new Date(); noon.setUTCHours(12)
-    const before = ctx.mails.length
-    await runDailyDigest(ctx.db, { configured: true, send: async (m) => { ctx.mails.push(m) } }, ctx.config, createLogger('error', true), noon)
-    const mail = ctx.mails.slice(before).find((m) => m.to === me.user.email)
+    // On PostgreSQL the test files share one database, and other files run the digest for other
+    // days at the same time; one of them can claim this user first (and mail it to its own list).
+    // Release this user's claim and try again so only this file's run is checked.
+    let mail: { to: string; subject: string; text: string } | undefined
+    for (let attempt = 0; attempt < 5 && !mail; attempt++) {
+      await ctx.db.query('UPDATE users SET last_digest_on = NULL WHERE id = $1', [me.user.id])
+      const before = ctx.mails.length
+      await runDailyDigest(ctx.db, { configured: true, send: async (m) => { ctx.mails.push(m) } }, ctx.config, createLogger('error', true), noon)
+      mail = ctx.mails.slice(before).find((m) => m.to === me.user.email)
+    }
     expect(mail?.subject).toContain('1 expiring')
     expect(mail?.text).toContain(`${client.name}: Power of attorney (${gulfDay(5)}, expires in 5 days)`)
     expect(mail?.text).not.toContain('Trade license')
