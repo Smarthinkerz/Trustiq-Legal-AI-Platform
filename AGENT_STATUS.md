@@ -2,7 +2,46 @@
 
 ## Run 2026-12-14 (Muscat, UTC+4)
 - Started: 2026-12-14 05:21 Muscat
-- State: RUNNING
+- Finished: 2026-12-14 06:50 Muscat
+- State: FINISHED
+
+### Audited
+- No new instructions from Fathi on GitHub, no open pull requests at start. GitHub Actions runs normally.
+- Baseline on main 23a29cc: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps); PGlite 123 files, 569 passed, 18 PostgreSQL only skipped. No lint script in the repo.
+- Theme (next step 3): turning two factor on and off. Gaps found and fixed (#192): turning it off accepted an app code that had just signed in (replay), did not accept a recovery code (someone who lost their phone could not turn it off), and a sign in waiting at the code step when two factor was turned off got a 500. The code fields forced a number keypad on phones, so recovery codes (letters) could not be typed. Decided not to count wrong codes on this route toward the sign in lockout (a stolen session could then lock the owner out); the per address auth rate limit still applies.
+- Related gap found and fixed (#193): after a password reset or change, older reset links stayed valid for their two hours and a sign in started with the old password could still be finished with a code.
+- Theme (next step 4): rate limits in process memory. No gap: every limiter is named and shared through the rate_limit_hits table when RATE_LIMIT_STORE=db (documented in README and .env.example). The in-memory demo feature cache is only a shortcut before a conditional database write.
+- CI flake found: the expiring powers of attorney digest test failed once on PostgreSQL because test files share one database and other files' digest runs claim every user. Fixed in the test (#194).
+
+### Fixed and merged (merge commit, code only, CI green)
+- #193 Retire older reset links and waiting sign ins when the password changes. New test/retire-reset-links.test.ts (3 tests, all fail on old main). Merged as 0b0e5dc.
+- #194 Keep the expiring powers of attorney digest test stable on PostgreSQL (test only). Merged as 3108a70.
+- #192 Refuse a reused code when turning off two factor, accept a recovery code, no 500 for a waiting sign in, recovery codes typeable on phones (English and Arabic help text). New test/two-factor-disable-codes.test.ts (4 tests, 3 fail on old main). Main merged into the branch first and CI re-run green on the combined tree; merged as 664f393.
+- Main CI on 664f393 (all three merged): success.
+- No migrations, no environment variables, nothing payment related.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from this environment (connection fails). Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- None.
+
+### Needs Fathi
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- Removed portal contacts cannot be invited again (decision from the 2026-12-12 run still open).
+- Renewal reminders and price notices retry fix, and the remaining subscription and invoice dash changes, still waiting for approval.
+- Empty value marker: a lone dash is still used for "nothing" in tables and pickers. Decide the replacement and the agent will apply it everywhere.
+- Payments adjacent multi step writes not reviewed for atomicity (expense delete touching invoice ZATCA fields, pay page, AI pack purchase): approve a review if wanted.
+- All other open items from the 2026-12-06 fourth run still stand.
+
+### Next steps for the next run
+1. Main CI was green on 664f393; start from there.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, two factor sign in and turning it off with a recovery code, a password reset (an older link is refused), an enquiry and a signature.
+3. Next audit theme: the same test isolation race may affect test/platform.test.ts (digest sent once for today, shared PostgreSQL database); make it claim only its own user if it flakes. Then look at session handling: idle and absolute session lifetime, session renewal on role change or removal from a firm, and the calendar feed token after a password reset (it is not rotated today; decide whether it should be).
+4. Then: invite acceptance and portal invite flows when the invited address already has an account in another firm.
+5. Apply Fathi's answers (re-inviting removed portal contacts, empty value marker, retry fix, dashes) once given.
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-13 fourth run (Muscat, UTC+4)
 - Started: 2026-12-13 23:21 Muscat
