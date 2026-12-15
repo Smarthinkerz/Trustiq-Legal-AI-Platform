@@ -18,6 +18,11 @@ export const notFound = (what = 'Resource') => new HttpError(404, 'not_found', `
 export const conflict = (message: string) => new HttpError(409, 'conflict', message)
 export const paymentRequired = (code: string, message: string) => new HttpError(402, code, message)
 export const tooMany = (message = 'Too many requests. Please try again shortly.') => new HttpError(429, 'rate_limited', message)
+/** Megabytes to show people, e.g. 15 or 2.5. */
+export const megabytes = (bytes: number) => Math.round(bytes / 104857.6) / 10
+/** 413 that tells the person the limit; the app shows it in their language from `max_mb`. */
+export const fileTooLarge = (maxBytes: number, what = 'Files') =>
+  new HttpError(413, 'file_too_large', `${what} can be up to ${megabytes(maxBytes)} MB.`, { max_mb: megabytes(maxBytes) })
 export const unavailable = (code: string, message: string) => new HttpError(503, code, message)
 
 /** True for a PostgreSQL unique violation, such as a second identical request racing the first one. */

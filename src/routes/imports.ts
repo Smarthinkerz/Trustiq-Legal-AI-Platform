@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { audit, auth, requireRole, type AppEnv, type Ctx } from '../context'
-import { badRequest, paymentRequired } from '../lib/errors'
+import { badRequest, fileTooLarge, HttpError, paymentRequired } from '../lib/errors'
 import { buildRows, caseKey, existingClients, guessMapping, IMPORT_FIELDS, templateCsv, type ImportType } from '../services/bulk-import'
 import { SpreadsheetError, parseSpreadsheet } from '../services/spreadsheet'
 import { planOf } from '../lib/plans'
@@ -9,7 +9,7 @@ import type { Queryable } from '../db'
 import { caseActivity } from './cases'
 import { gulfToday } from '../lib/dates'
 
-const MAX_FILE = 10 * 1024 * 1024
+export const IMPORT_MAX_BYTES = 10 * 1024 * 1024
 
 const importsRoutes = new Hono<AppEnv>()
 
@@ -24,15 +24,15 @@ async function readUpload(c: Ctx) {
   const type = importType(form.get('type'))
   const file = form.get('file')
   if (!(file instanceof File) || file.size === 0) throw badRequest('Choose an Excel (.xlsx) or CSV file.')
-  if (file.size > MAX_FILE) throw badRequest('The file is larger than 10 MB.')
+  if (file.size > IMPORT_MAX_BYTES) throw fileTooLarge(IMPORT_MAX_BYTES)
   let rows: string[][]
   try {
     rows = parseSpreadsheet(new Uint8Array(await file.arrayBuffer()), file.name)
   } catch (err) {
-    if (err instanceof SpreadsheetError) throw badRequest(err.message)
+    if (err instanceof SpreadsheetError) throw new HttpError(400, err.code, err.message)
     throw err
   }
-  if (rows.length < 2) throw badRequest('The sheet needs a header row and at least one row of data.')
+  if (rows.length < 2) throw new HttpError(400, 'sheet_empty', 'The sheet needs a header row and at least one row of data.')
   const headers = rows[0]!
   let mapping = guessMapping(type, headers)
   const rawMapping = form.get('mapping')

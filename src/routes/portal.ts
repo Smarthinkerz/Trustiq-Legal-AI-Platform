@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit, auth, type AppEnv, type Ctx } from '../context'
 import type { Queryable } from '../db'
-import { badRequest, forbidden, HttpError, notFound } from '../lib/errors'
+import { badRequest, fileTooLarge, forbidden, HttpError, notFound } from '../lib/errors'
 import { jsonBody, optUuid, uuidParam } from '../lib/http'
 import { ACCEPTED_TYPES, cleanText, detectKind, extractText } from '../services/extract'
 import { contentDisposition, renderDocx, safeFileName } from '../services/export'
@@ -131,7 +131,7 @@ portalRoutes.post('/documents', async (c) => {
   const form = await c.req.formData().catch(() => { throw badRequest('Expected a multipart form upload.') })
   const file = form.get('file')
   if (!(file instanceof File) || file.size === 0) throw badRequest('Choose a file to upload.')
-  if (file.size > config.maxUploadBytes) throw new HttpError(413, 'file_too_large', 'This file is too large.')
+  if (file.size > config.maxUploadBytes) throw fileTooLarge(config.maxUploadBytes)
   const caseId = typeof form.get('case_id') === 'string' && form.get('case_id') ? String(form.get('case_id')) : null
   if (caseId) await assertClientCase(db, org.id, clientId, uuidParam(caseId, 'Case'))
   const bytes = new Uint8Array(await file.arrayBuffer())
@@ -180,11 +180,11 @@ portalRoutes.post('/document-requests/:id/items/:itemId', async (c) => {
   const form = await c.req.formData().catch(() => { throw badRequest('Expected a multipart form upload.') })
   const file = form.get('file')
   if (!(file instanceof File) || file.size === 0) throw badRequest('Choose a file to upload.')
-  if (file.size > config.maxUploadBytes) throw new HttpError(413, 'file_too_large', 'This file is too large.')
+  if (file.size > config.maxUploadBytes) throw fileTooLarge(config.maxUploadBytes)
   const bytes = new Uint8Array(await file.arrayBuffer())
   const kind = detectKind(bytes, file.name)
   const image = kind ? null : detectImage(bytes)
-  if (!kind && !image) throw new HttpError(415, 'unsupported_file', 'Upload a PDF, Word (.docx), photo (JPG or PNG) or plain-text file.')
+  if (!kind && !image) throw new HttpError(415, 'unsupported_requested_file', 'Upload a PDF, Word (.docx), photo (JPG or PNG) or plain-text file.')
   // Scans and protected PDFs are still accepted here: the firm asked for this file, readable text or not.
   const text = kind ? cleanText(await extractText(bytes, kind).catch(() => '')) : ''
   const document = await db.tx(async (q) => {

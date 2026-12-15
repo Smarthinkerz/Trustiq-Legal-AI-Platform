@@ -191,6 +191,7 @@ export function openDictation(kase, { onSaved } = {}) {
     if (e.target.matches('[data-output]')) state.output = e.target.value
     if (e.target.matches('[data-file]')) {
       const f = e.target.files[0]
+      e.target.value = '' // so the same file can be chosen again after a refusal
       if (!f) return
       if (f.size > 25 * 1048576) return toast(t('dictate.too_big'), 'error')
       state.audio = f

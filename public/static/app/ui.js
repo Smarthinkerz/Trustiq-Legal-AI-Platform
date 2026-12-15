@@ -26,6 +26,9 @@ export function errorMessage(err) {
     ai_unavailable: 'error.ai_unavailable', ai_busy: 'error.ai_busy', ai_input_too_long: 'error.ai_input_too_long',
     ai_bad_output: 'error.ai_unavailable', ai_empty: 'error.ai_unavailable', account_locked: 'error.account_locked',
     unsupported_file: 'error.unsupported_file', file_too_large: 'error.file_too_large', unreadable_file: 'error.unreadable_file', file_too_complex: 'error.file_too_complex',
+    unsupported_requested_file: 'error.unsupported_requested_file', unsupported_media: 'error.unsupported_media', unsupported_audio: 'error.unsupported_audio',
+    unsupported_logo: 'error.unsupported_logo', sheet_old_excel: 'error.sheet_old_excel', sheet_too_many_rows: 'error.sheet_too_many_rows',
+    sheet_unreadable: 'error.sheet_unreadable', sheet_empty: 'error.sheet_empty',
     payload_too_large: 'error.file_too_large', internal_error: 'error.generic',
     draft_failed_check: 'error.draft_failed_check', summary_failed_check: 'error.summary_failed_check', unverified_dates: 'error.unverified_dates',
     nothing_to_report: 'error.nothing_to_report', placeholders_left: 'error.placeholders_left',
@@ -33,6 +36,7 @@ export function errorMessage(err) {
     demo_resetting: 'error.demo_resetting'
   }
   if (err.message === 'offline') return t('error.offline')
+  if (err.code === 'file_too_large' && err.details?.max_mb) return t('error.file_too_large_mb', { mb: err.details.max_mb })
   const key = byCode[err.code]
   if (key) return t(key)
   if (err.code === 'bad_request' && err.details) return t('error.validation')
@@ -40,6 +44,14 @@ export function errorMessage(err) {
   if (getLang() === 'en' && err.message && err.status < 500) return err.message
   if (err.status === 409) return t('error.conflict')
   return err.status >= 500 ? t('error.generic') : t('error.request_failed')
+}
+
+// Checks a chosen file against its limit before sending it, so a large one is refused at once with the limit
+// instead of after a long upload. Returns true (and says so) when the file is too large.
+export function fileTooLarge(file, maxMb) {
+  if (!maxMb || file.size <= maxMb * 1048576) return false
+  toast(t('error.file_too_large_mb', { mb: maxMb }), 'error')
+  return true
 }
 
 export function showError(err, form) {

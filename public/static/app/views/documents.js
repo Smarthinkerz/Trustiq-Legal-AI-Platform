@@ -3,7 +3,7 @@ import { bind, formData, html, qs, raw, render } from '../dom.js'
 import { fmtBytes, fmtDateTime, fmtRelative, getLang, t } from '../i18n.js'
 import { aiEnabled, can, canDelete, readOnly, refLabel, refOptions, store } from '../store.js'
 import {
-  aiDisclaimer, busy, clearFieldErrors, confirmDialog, debounce, emptyState, formActions, inputField, modal, pageHeader,
+  aiDisclaimer, busy, clearFieldErrors, confirmDialog, debounce, emptyState, fileTooLarge, formActions, inputField, modal, pageHeader,
   pagination, selectField, severityBadge, showError, spinner, statusBadge, submitButton, textareaField, toast
 } from '../ui.js'
 import { searchPicker, wirePickers } from './pickers.js'
@@ -25,7 +25,7 @@ export const docTypeLabel = (id) => (OTHER_TYPES.includes(id) ? t(`doctype.${id}
 const langOptions = () => [{ value: 'en', label: t('common.english') }, { value: 'ar', label: t('common.arabic') }]
 
 export function openUploadForm({ caseId, caseLabel, clientId, onSaved } = {}) {
-  const maxMb = 15
+  const maxMb = store.me.limits?.max_upload_mb || 15
   const m = modal({
     title: t('docs.upload'),
     body: html`
@@ -52,7 +52,7 @@ export function openUploadForm({ caseId, caseLabel, clientId, onSaved } = {}) {
         clearFieldErrors(form)
         const file = form.elements.file.files[0]
         if (!file) return toast(t('docs.choose_file'), 'error')
-        if (file.size > maxMb * 1048576) return toast(t('error.file_too_large'), 'error')
+        if (fileTooLarge(file, maxMb)) return
         const fd = new FormData()
         fd.set('file', file)
         for (const [k, v] of Object.entries(formData(form))) if (v != null) fd.set(k, v)

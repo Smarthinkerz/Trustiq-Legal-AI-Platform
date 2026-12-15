@@ -3,7 +3,7 @@ import { bind, html, qs, raw, render } from '../dom.js'
 import { fmtDate, fmtNumber, t } from '../i18n.js'
 import { can, readOnly, refLabel, refOptions, store } from '../store.js'
 import {
-  busy, confirmDialog, emptyState, inputField, modal, pageHeader, pagination, selectField, showError, spinner,
+  busy, confirmDialog, emptyState, fileTooLarge, inputField, modal, pageHeader, pagination, selectField, showError, spinner,
   submitButton, textareaField, toast
 } from '../ui.js'
 
@@ -42,7 +42,7 @@ function openSourceForm({ source, onSaved }) {
         <div class="sm:col-span-2">
           <label class="label" for="f-file">${t('library.file')}</label>
           <input id="f-file" name="file" type="file" accept=".pdf,.docx,.txt,application/pdf" class="input" />
-          <p class="hint">${t('library.file_hint')}</p>
+          <p class="hint">${t('library.file_hint', { mb: store.me.limits?.max_upload_mb || 15 })}</p>
         </div>
         ${textareaField({ name: 'text', label: t('library.or_paste'), rows: 6, cls: 'sm:col-span-2' })}
         ${admin ? selectField({ name: 'scope', label: t('library.scope'), options: [{ value: 'org', label: t('library.scope_org') }, { value: 'platform', label: t('library.scope_platform') }], value: 'org', cls: 'sm:col-span-2' }) : ''}`}
@@ -67,6 +67,7 @@ function openSourceForm({ source, onSaved }) {
           const fd = new FormData(form)
           const file = form.elements.file.files[0]
           if (!file) fd.delete('file')
+          else if (fileTooLarge(file, store.me.limits?.max_upload_mb || 15)) return
           if (!file && !String(fd.get('text') || '').trim()) return toast(t('library.need_file_or_text'), 'error')
           const res = await api.upload('/api/library/sources', fd)
           m.close()

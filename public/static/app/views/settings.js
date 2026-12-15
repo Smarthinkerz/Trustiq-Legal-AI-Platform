@@ -4,7 +4,7 @@ import { fmtDate, fmtDateTime, fmtNumber, fmtRelative, getLang, t } from '../i18
 import { applyLanguage, refreshMe, remount } from '../main.js'
 import { can, canManageTeam, readOnly, refOptions, store } from '../store.js'
 import {
-  busy, clearFieldErrors, confirmDialog, formActions, inputField, modal, pagination, selectField, showError, spinner,
+  busy, clearFieldErrors, confirmDialog, fileTooLarge, formActions, inputField, modal, pagination, selectField, showError, spinner,
   submitButton, textareaField, toast
 } from '../ui.js'
 import { invalidateMembers } from './pickers.js'
@@ -496,7 +496,8 @@ async function branding(root, { isCurrent, rerender }) {
   const input = root.querySelector('[data-logo-input]')
   input.addEventListener('change', async () => {
     const file = input.files[0]
-    if (!file) return
+    input.value = '' // so the same file can be chosen again after a refusal
+    if (!file || fileTooLarge(file, 1)) return
     const fd = new FormData()
     fd.set('logo', file)
     try { await api.upload('/api/org/branding/logo', fd); toast(t('common.saved')); rerender() } catch (err) { showError(err) }

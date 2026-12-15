@@ -3,7 +3,7 @@ import { assertSeatAvailable, seatKind, seatUsage } from '../services/seats'
 import { z } from 'zod'
 import { audit, auth, requireRole, type AppEnv } from '../context'
 import { hashToken, newToken } from '../lib/crypto'
-import { badRequest, conflict, forbidden, notFound } from '../lib/errors'
+import { badRequest, conflict, fileTooLarge, forbidden, HttpError, notFound } from '../lib/errors'
 import { buildUpdate, jsonBody, optText, pageSchema, paged, queryParams, uuidParam } from '../lib/http'
 import { CURRENCIES, JURISDICTION_CODES } from '../services/reference'
 import { usageThisMonth } from '../services/usage'
@@ -14,7 +14,7 @@ import { isPlatformAdminEmail } from '../lib/platform-admin'
 import type { Queryable } from '../db'
 
 const INVITE_DAYS = 7
-const LOGO_MAX_BYTES = 1024 * 1024
+export const LOGO_MAX_BYTES = 1024 * 1024
 const LOGO_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }
 
 const orgRoutes = new Hono<AppEnv>()
@@ -218,10 +218,10 @@ orgRoutes.post('/branding/logo', async (c) => {
   const form = await c.req.formData().catch(() => { throw badRequest('Expected a multipart form upload.') })
   const file = form.get('logo')
   if (!(file instanceof File)) throw badRequest('Choose a logo image to upload.')
-  if (!LOGO_TYPES[file.type]) throw badRequest('Logo must be a PNG, JPEG or WebP image.')
-  if (file.size > LOGO_MAX_BYTES) throw badRequest('Logo must be smaller than 1 MB.')
+  if (!LOGO_TYPES[file.type]) throw new HttpError(400, 'unsupported_logo', 'Logo must be a PNG, JPEG or WebP image.')
+  if (file.size > LOGO_MAX_BYTES) throw fileTooLarge(LOGO_MAX_BYTES, 'Logos')
   const bytes = Buffer.from(await file.arrayBuffer())
-  if (!sniffImage(bytes, file.type)) throw badRequest('The file does not look like a valid image.')
+  if (!sniffImage(bytes, file.type)) throw new HttpError(400, 'unsupported_logo', 'The file does not look like a valid image.')
   await c.get('deps').db.query(
     `INSERT INTO branding (org_id, logo, logo_mime) VALUES ($1, $2, $3)
      ON CONFLICT (org_id) DO UPDATE SET logo = $2, logo_mime = $3, updated_at = now()`, [org.id, bytes, file.type])
