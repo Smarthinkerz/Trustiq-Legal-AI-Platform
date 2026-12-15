@@ -69,6 +69,28 @@ describe('the open case limit holds for requests sent together', () => {
     expect(await openCount(me.org.id)).toBe(LIMIT)
   })
 
+  it('a reopening that finishes while the same one is being checked does not count against it', async () => {
+    const { c, me } = await starterFirm()
+    await openCases(c, LIMIT - 1)
+    const [a] = await openCases(c, 1, 'closed')
+    // The other reopening lands right after this request has read the case as closed.
+    const one = ctx.db.one
+    let other: Promise<any> | null = null
+    ctx.db.one = (async (sql: string, params?: unknown[]) => {
+      const row = await one.call(ctx.db, sql, params as any)
+      if (!other && sql.startsWith('SELECT status, client_id, opposing_party FROM cases')) {
+        other = c.patch(`/api/cases/${a}`, { status: 'active' })
+        await other
+      }
+      return row
+    }) as typeof one
+    try {
+      expect((await c.patch(`/api/cases/${a}`, { status: 'active' })).status).toBe(200)
+    } finally { ctx.db.one = one }
+    expect((await other!).status).toBe(200)
+    expect(await openCount(me.org.id)).toBe(LIMIT)
+  })
+
   it('an import and a new case at the same moment cannot pass the limit together', async () => {
     const { c, me } = await starterFirm()
     await openCases(c, LIMIT - 2)

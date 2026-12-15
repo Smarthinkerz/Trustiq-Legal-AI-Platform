@@ -165,7 +165,6 @@ casesRoutes.patch('/:id', jsonBody(updateSchema), async (c) => {
   const { db } = c.get('deps')
   const current = await db.one('SELECT status, client_id, opposing_party FROM cases WHERE id = $1 AND org_id = $2', [id, org.id])
   if (!current) throw notFound('Case')
-  if (current.status === 'closed' && b.status && b.status !== 'closed') await assertCanOpenCase(db, org)
   await assertRefs(db, org.id, b)
   // Re-check when the parties change.
   const opposingChanged = b.opposing_party !== undefined && (b.opposing_party ?? '') !== (current.opposing_party ?? '')
@@ -187,8 +186,8 @@ casesRoutes.patch('/:id', jsonBody(updateSchema), async (c) => {
   // A new fee or budget starts the 80% / 100% alerts again.
   if (b.fee_arrangement !== undefined || b.fee_amount !== undefined || b.budget_amount !== undefined) sets.push('budget_alert_level = 0')
   const kase = await db.tx(async (q) => {
-    // Reopening counts against the open case limit: check again under the firm lock, unless another
-    // request has already reopened this case.
+    // Reopening counts against the open case limit. It is checked only here, under the firm lock, where a
+    // reopening of the same case by another request (a double click) is seen and not counted against this one.
     if (current.status === 'closed' && b.status && b.status !== 'closed') {
       await lockFirmForCases(q, org.id)
       const now = await q.one('SELECT status FROM cases WHERE id = $1 AND org_id = $2 FOR UPDATE', [id, org.id])
