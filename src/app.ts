@@ -198,6 +198,8 @@ export function createApp(deps: Deps) {
   app.use('/api/*', async (c, next) => {
     const p = c.req.path
     const isUpload = p === '/api/documents/upload' || p === '/api/v1/documents/upload' || p === '/api/org/branding/logo' || p === '/api/library/sources' || p === '/api/portal/documents' || p === '/api/import' || p === '/api/import/preview'
+      // A client's answer to a document request (often a phone photo or a scan) takes the same size limit as any other upload.
+      || /^\/api\/portal\/document-requests\/[^/]+\/items\/[^/]+$/.test(p)
     if (p === '/api/website/media') return mediaLimit(c, next)
     if (/^\/api\/ai\/cases\/[^/]+\/dictation$/.test(p)) return audioLimit(c, next)
     return (isUpload ? uploadLimit : jsonLimit)(c, next)
