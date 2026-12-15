@@ -2,7 +2,45 @@
 
 ## Run 2026-12-15 second run (Muscat, UTC+4)
 - Started: 2026-12-15 11:22 Muscat
-- State: RUNNING
+- Finished: 2026-12-15 12:20 Muscat
+- State: FINISHED
+
+### Audited
+- No new instructions from Fathi on GitHub, no open pull requests or issues at start.
+- Baseline on main 0b5c6a6: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps); PGlite 130 files, 596 passed, 18 PostgreSQL only skipped. No lint script in the repo.
+- Theme (next steps 3 and 4): every route that reads files or large bodies, its limit, and the message shown when it refuses. Public pages (sign, pay, enquiry, chat, webhooks) all have small body limits. WhatsApp and KYC take no file bodies.
+  1. SECURITY, fixed (#202): Word and PDF files were opened on the main thread without a limit. Reproduced locally: a 180 KB Word file (60 MB once opened) ended the server process; a 60 KB one blocked it for about 19 seconds; a small PDF did the same; a 2 MB Excel workbook used about 2 GB. Any account could upload one, including a trial or a client portal contact.
+  2. Excel import bugs, fixed (#202): the workbook's sheet order was ignored, empty rows and shared texts shifted their neighbors, an invalid character code gave a 500.
+  3. Refusals did not say why, fixed (#204): no limit named, general error only in Arabic for logos, imports and blog media, a voice note in the wrong format answered with document formats, the staff upload form fixed at 15 MB whatever MAX_UPLOAD_MB is.
+- CI on PostgreSQL failed once in test/case-limit-lock.test.ts. Root cause was an app bug from #200, not the test: the early limit check on reopening a case ran outside the firm lock, so a double click could be told the plan was full. Fixed (#203).
+
+### Fixed and merged (merge commits, code only, CI green on PGlite and PostgreSQL 16)
+- #203 Reopening a case checks the open case limit only under the firm lock. New deterministic test, fails on old main. Merged as beed825.
+- #202 Word and PDF files are read in a worker thread with memory and time limits (src/services/file-worker.ts); Excel files are limited by expanded size and read in linear time. New code file_too_complex (422), English and Arabic. New test/file-worker.test.ts (11 tests). Merged as d58e652.
+- #204 Upload forms check the real limit before sending and name it; each refusal has its own code and message in English and Arabic. New test/upload-refusals.test.ts (10 tests). Checked in a browser on a local server (staff in English, portal in Arabic at phone width). Merged as 172070b.
+- Full local suite with #202 and #204 together: 132 files, 617 passed, 18 skipped. Main CI on 172070b (all three merged): success.
+- API note: the 413 code for blog media is now file_too_large (was payload_too_large).
+- No migrations, no environment variables, nothing payment related.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from this environment. Latest GitHub deployment record is still 2026-10-19; these merges triggered no deployment.
+
+### Open pull requests
+- None.
+
+### Needs Fathi
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched. Whichever is chosen, deploy current main: the version of 2026-10-19 does not have the #202 security fix.
+- Archived client portal access, reuse of a deleted original's receipt number, session idle limit, re-inviting removed portal contacts, empty value marker, renewal reminders retry fix and remaining subscription and invoice dash changes, payments adjacent atomicity review: all still open as in the earlier 2026-12-15 run.
+- All other open items from the 2026-12-06 fourth run still stand.
+
+### Next steps for the next run
+1. Main CI was green on 172070b; start from there.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, a Word and a PDF upload, an Excel import, a portal upload over the limit, Settings team, two factor sign in, an enquiry and a signature.
+3. Next audit theme: other work on the main thread that a user's content can make slow or large: the signed PDF writer (src/services/signed-pdf.ts opens the original with pdf-lib), pattern matching on pages fetched by the library importer, Word export of very long documents, and comparison of two long documents.
+4. Then: enquiry conversion (src/routes/website.ts) has the same early limit check outside the lock as #203. Converting the same enquiry twice at once can answer "plan full" instead of "already converted"; cosmetic, fix the same way.
+5. Apply Fathi's answers once given.
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-15 (Muscat, UTC+4)
 - Started: 2026-12-15 05:21 Muscat
