@@ -2,7 +2,7 @@ import { api, download } from '../api.js'
 import { html, raw, render } from '../dom.js'
 import { fmtNumber, t } from '../i18n.js'
 import { refLabel } from '../store.js'
-import { busy, modal, showError, toast } from '../ui.js'
+import { busy, fileTooLarge, modal, showError, toast } from '../ui.js'
 
 // Fields shown in the preview table for each import type.
 const PREVIEW_COLUMNS = {
@@ -112,6 +112,7 @@ export function openImportDialog(type, { onDone } = {}) {
       if (act === 'preview') {
         file = step.querySelector('[data-file]')?.files?.[0] ?? null
         if (!file) return toast(t('import_xl.choose_file'), 'error')
+        if (fileTooLarge(file, 10)) return
       }
       return busy(btn, async () => {
         try { preview = await api.upload('/api/import/preview', formFor(act === 'recheck')); showPreview() } catch (err) { showError(err) }

@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit, auth, requireRole, type AppEnv, type Ctx } from '../context'
 import type { Queryable } from '../db'
-import { badRequest, HttpError, notFound, tooMany, unavailable } from '../lib/errors'
+import { badRequest, fileTooLarge, HttpError, notFound, tooMany, unavailable } from '../lib/errors'
 import { jsonBody, optUuid, uuidParam } from '../lib/http'
 import { JURISDICTION_CODES, jurisdictionName, templateName, DOCUMENT_TEMPLATES } from '../services/reference'
 import { analysisMessages, chatSystemPrompt, draftMessages, normalizeAnalysis, parseJsonObject, type AnalysisType } from '../services/legal-prompts'
@@ -440,10 +440,10 @@ aiRoutes.post('/cases/:id/dictation', async (c) => {
 
   let transcript = typed
   if (file instanceof File && file.size > 0) {
-    if (file.size > MAX_AUDIO_BYTES) throw new HttpError(413, 'file_too_large', 'Recordings must be smaller than 25 MB (about 25 minutes).')
+    if (file.size > MAX_AUDIO_BYTES) throw fileTooLarge(MAX_AUDIO_BYTES, 'Recordings')
     const bytes = new Uint8Array(await file.arrayBuffer())
     const kind = sniffAudio(bytes, file.name)
-    if (!kind) throw new HttpError(415, 'unsupported_file', 'Upload a voice note as MP3, M4A, OGG/Opus (WhatsApp), WebM or WAV.')
+    if (!kind) throw new HttpError(415, 'unsupported_audio', 'Upload a voice note as MP3, M4A, OGG/Opus (WhatsApp), WebM or WAV.')
     const lang = opts.data.language === 'auto' ? undefined : opts.data.language
     const heard = await ai.transcribe({
       bytes, mime: kind.mime, fileName: `dictation.${kind.ext}`, language: lang,

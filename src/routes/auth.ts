@@ -5,7 +5,7 @@ import { z } from 'zod'
 import QRCode from 'qrcode'
 import { audit, auth, clientIp, type AppEnv, type Ctx } from '../context'
 import { DUMMY_HASH, hashPassword, hashToken, newToken, verifyPassword } from '../lib/crypto'
-import { badRequest, conflict, forbidden, HttpError, notFound, tooMany, unauthorized } from '../lib/errors'
+import { badRequest, conflict, forbidden, HttpError, notFound, tooMany, unauthorized, megabytes } from '../lib/errors'
 import { isPlatformAdmin, isPlatformAdminEmail } from '../lib/platform-admin'
 import { jsonBody } from '../lib/http'
 import { describeUserAgent } from '../lib/user-agent'
@@ -54,7 +54,7 @@ export async function mePayload(c: Ctx) {
     // A demo workspace sends no email and takes no payments.
     features: { ai: ai.configured, email: mailer.configured && !org.is_demo, payments: c.get('deps').tap.configured && !org.is_demo },
     demo: org.is_demo ? await demoInfo(db, org.id) : null,
-    limits: { max_upload_mb: Math.round(c.get('deps').config.maxUploadBytes / 1048576), max_video_mb: Math.round(c.get('deps').config.maxVideoBytes / 1048576) },
+    limits: { max_upload_mb: megabytes(c.get('deps').config.maxUploadBytes), max_video_mb: megabytes(c.get('deps').config.maxVideoBytes) },
     prices,
     is_platform_admin: isPlatformAdmin(config, user),
     support_email: config.supportEmail,

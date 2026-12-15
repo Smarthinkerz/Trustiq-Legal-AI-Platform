@@ -6,19 +6,22 @@ import { unzipSync, strFromU8 } from 'fflate'
 // their serial number, which the importer converts where a date is expected.
 // ---------------------------------------------------------------------------
 
-export class SpreadsheetError extends Error {}
+// `code` lets the app show the reason in the reader's language.
+export class SpreadsheetError extends Error {
+  constructor(public code: 'sheet_old_excel' | 'sheet_too_many_rows' | 'sheet_unreadable' | 'sheet_empty' | 'file_too_complex', message: string) { super(message) }
+}
 
 const MAX_ROWS = 5000
 const MAX_COLS = 60
 // A workbook is compressed: a small file can expand to gigabytes. The parts the importer reads must stay within this.
 const MAX_XLSX_BYTES = 60 * 1024 * 1024
-const tooManyRows = () => new SpreadsheetError(`The sheet has more than ${MAX_ROWS} rows. Split it into smaller files.`)
+const tooManyRows = () => new SpreadsheetError('sheet_too_many_rows', `The sheet has more than ${MAX_ROWS} rows. Split it into smaller files.`)
 
 export function parseSpreadsheet(bytes: Uint8Array, fileName: string): string[][] {
   const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b
   if (isZip) return trimRows(readXlsx(bytes))
   if (/\.xls$/i.test(fileName) || (bytes[0] === 0xd0 && bytes[1] === 0xcf)) {
-    throw new SpreadsheetError('Old Excel (.xls) files are not supported. Save the sheet as .xlsx or CSV and try again.')
+    throw new SpreadsheetError('sheet_old_excel', 'Old Excel (.xls) files are not supported. Save the sheet as .xlsx or CSV and try again.')
   }
   return trimRows(readCsv(decodeText(bytes)))
 }
@@ -136,9 +139,9 @@ function readXlsx(bytes: Uint8Array): string[][] {
         }
       })
     } catch {
-      throw new SpreadsheetError('The file could not be opened as an Excel workbook.')
+      throw new SpreadsheetError('sheet_unreadable', 'The file could not be opened as an Excel workbook.')
     }
-    if (tooBig) throw new SpreadsheetError('The workbook is too large to read once it is opened. Split it into smaller files.')
+    if (tooBig) throw new SpreadsheetError('file_too_complex', 'The workbook is too large to read once it is opened. Split it into smaller files.')
     return files
   }
   const names: string[] = []
@@ -151,7 +154,7 @@ function readXlsx(bytes: Uint8Array): string[][] {
   if (rid) for (const r of elements(text(index, RELATIONSHIPS), 'Relationship')) if (attr(r.attrs, 'Id') === rid) { target = attr(r.attrs, 'Target'); break }
   if (target) target = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`
   const sheetName = target && names.includes(target) ? target : names.filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()[0]
-  if (!sheetName) throw new SpreadsheetError('The workbook has no worksheet.')
+  if (!sheetName) throw new SpreadsheetError('sheet_empty', 'The workbook has no worksheet.')
   const files = unzip((n) => n === sheetName || n === SHARED)
   const shared = [...elements(text(files, SHARED), 'si')].map((e) => runsText(e.inner))
   const rows: string[][] = []

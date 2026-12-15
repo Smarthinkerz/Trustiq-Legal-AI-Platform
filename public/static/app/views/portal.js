@@ -3,7 +3,7 @@ import { api, download } from '../api.js'
 import { bind, html, render } from '../dom.js'
 import { fmtDate, fmtEventDate, fmtDateTime, fmtMoney, fmtRelative, getLang, t } from '../i18n.js'
 import { refLabel, store } from '../store.js'
-import { busy, emptyState, eventBadge, modal, showError, statusBadge, submitButton, toast } from '../ui.js'
+import { busy, emptyState, eventBadge, fileTooLarge, modal, showError, statusBadge, submitButton, toast } from '../ui.js'
 import { invoiceBadge } from './billing.js'
 import { profileTab } from './settings.js'
 import { itemBadge } from './doc-requests.js'
@@ -18,6 +18,8 @@ const bilingualParts = (text) => {
 }
 const caseTitle = (k) => (getLang() === 'ar' && k.title_ar ? k.title_ar : k.title)
 
+const uploadMb = () => store.me.limits?.max_upload_mb || 15
+
 function openClientUpload({ cases, caseId, onSaved }) {
   const m = modal({
     title: t('portal.upload'),
@@ -25,7 +27,7 @@ function openClientUpload({ cases, caseId, onSaved }) {
       <div>
         <label class="label" for="f-file">${t('docs.file')} <span class="text-red-500">*</span></label>
         <input id="f-file" name="file" type="file" required class="input" accept=".pdf,.docx,.txt,application/pdf" />
-        <p class="hint">${t('portal.upload_hint')}</p>
+        <p class="hint">${t('portal.upload_hint', { mb: uploadMb() })}</p>
       </div>
       <div>
         <label class="label" for="f-title">${t('library.title')}</label>
@@ -42,7 +44,9 @@ function openClientUpload({ cases, caseId, onSaved }) {
     </form>`,
     forms: {
       upload: (form) => busy(submitButton(form), async () => {
-        if (!form.elements.file.files[0]) return toast(t('portal.choose_file'), 'error')
+        const file = form.elements.file.files[0]
+        if (!file) return toast(t('portal.choose_file'), 'error')
+        if (fileTooLarge(file, uploadMb())) return
         try {
           await api.upload('/api/portal/documents', new FormData(form))
           m.close()
@@ -88,6 +92,7 @@ export async function portalHomeView(root, { isCurrent, rerender }) {
       <div class="px-5 py-4 border-b border-slate-100">
         <h2 class="font-semibold"><i class="fas fa-file-arrow-up text-brand-600 me-2"></i>${t('portal.docs_requested')}: <span dir="auto">${r.title}</span></h2>
         <p class="text-xs text-slate-500 mt-1">${r.case_reference ? `${r.case_reference} · ` : ''}${r.due_date ? t('portal.docs_due', { date: fmtDate(isoDay(r.due_date)) }) : t('portal.docs_help')}</p>
+        <p class="text-xs text-slate-500 mt-1">${t('portal.docs_formats', { mb: uploadMb() })}</p>
         ${r.message ? html`<p class="text-sm mt-2 whitespace-pre-wrap" dir="auto">${r.message}</p>` : ''}
       </div>
       <ul class="divide-y divide-slate-100">${r.items.map((i) => html`<li class="px-5 py-3 flex flex-wrap items-center gap-3">
@@ -158,6 +163,7 @@ export async function portalHomeView(root, { isCurrent, rerender }) {
       'request-file': async (el) => {
         const file = el.files[0]
         if (!file) return
+        if (fileTooLarge(file, uploadMb())) { el.value = ''; return }
         const label = el.closest('label')
         label.classList.add('opacity-60', 'pointer-events-none')
         const body = new FormData()

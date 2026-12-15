@@ -4,7 +4,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit, auth, requireRole, runLater, type AppEnv } from '../context'
 import type { Queryable } from '../db'
-import { badRequest, HttpError, notFound } from '../lib/errors'
+import { badRequest, fileTooLarge, HttpError, notFound } from '../lib/errors'
 import { buildUpdate, jsonBody, likePattern, optUuid, pageSchema, paged, queryParams, uuidParam } from '../lib/http'
 import { DOC_TYPE_IDS, JURISDICTION_CODES } from '../services/reference'
 import { assertCanCreateDocument, assertCanUseAi, recordAiUsage } from '../services/usage'
@@ -146,7 +146,7 @@ documentsRoutes.post('/upload', async (c) => {
   const form = await c.req.formData().catch(() => { throw badRequest('Expected a multipart form upload.') })
   const file = form.get('file')
   if (!(file instanceof File) || file.size === 0) throw badRequest('Choose a file to upload.')
-  if (file.size > config.maxUploadBytes) throw new HttpError(413, 'file_too_large', `Files must be smaller than ${Math.round(config.maxUploadBytes / 1048576)} MB.`)
+  if (file.size > config.maxUploadBytes) throw fileTooLarge(config.maxUploadBytes)
   const meta = z.object({
     title: z.string().trim().max(300).optional(),
     doc_type: docFields.doc_type.default('other'),

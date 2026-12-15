@@ -4,7 +4,7 @@ import { logAiUse } from '../services/ai-log'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit, auth, requireRole, runLater, type AppEnv, type Ctx } from '../context'
-import { badRequest, conflict, HttpError, notFound, tooMany, unavailable } from '../lib/errors'
+import { badRequest, conflict, fileTooLarge, HttpError, notFound, tooMany, unavailable } from '../lib/errors'
 import { conflictOverride, gateConflicts } from '../lib/conflict-gate'
 import { clientConflicts, logConflictCheck, opposingConflicts, type Blocking } from '../services/conflicts'
 import { normalizeReply, replyMessages, runLeadIntake, type LeadRow } from '../services/lead-intake'
@@ -231,7 +231,7 @@ websiteRoutes.post('/media', async (c) => {
   const kind = sniffMedia(bytes)
   if (!kind) throw new HttpError(415, 'unsupported_media', 'Upload a JPG, PNG, WebP or GIF image, or an MP4, MOV or WebM video.')
   const max = kind.kind === 'video' ? config.maxVideoBytes : config.maxUploadBytes
-  if (bytes.length > max) throw new HttpError(413, 'payload_too_large', `${kind.kind === 'video' ? 'Videos' : 'Images'} can be up to ${Math.round(max / 1048576)} MB.`)
+  if (bytes.length > max) throw fileTooLarge(max, kind.kind === 'video' ? 'Videos' : 'Images')
   const postId = typeof form!.get('post_id') === 'string' && /^[0-9a-f-]{36}$/.test(String(form!.get('post_id'))) ? String(form!.get('post_id')) : null
   if (postId && !(await db.one('SELECT 1 FROM blog_posts WHERE id = $1 AND org_id = $2', [postId, org.id]))) throw badRequest('Post not found.')
   const alt = typeof form!.get('alt') === 'string' ? String(form!.get('alt')).trim().slice(0, 300) || null : null

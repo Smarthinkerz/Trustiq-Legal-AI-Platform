@@ -9,10 +9,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { AppEnv, Deps } from './context'
 import { clientIp } from './context'
-import { forbidden, HttpError, isBadValue, isUniqueViolation, tooMany, unauthorized } from './lib/errors'
+import { fileTooLarge, forbidden, HttpError, isBadValue, isUniqueViolation, tooMany, unauthorized } from './lib/errors'
 import { apiKeyAuth, loadSession, requireActiveSubscription } from './middleware/session'
 import authRoutes from './routes/auth'
-import orgRoutes from './routes/org'
+import orgRoutes, { LOGO_MAX_BYTES } from './routes/org'
 import clientsRoutes from './routes/clients'
 import casesRoutes from './routes/cases'
 import documentsRoutes from './routes/documents'
@@ -44,7 +44,7 @@ import leaseRoutes from './routes/leases'
 import fundsRoutes from './routes/funds'
 import eventsRoutes from './routes/events'
 import deadlinesRoutes from './routes/deadlines'
-import importsRoutes from './routes/imports'
+import importsRoutes, { IMPORT_MAX_BYTES } from './routes/imports'
 import websiteRoutes from './routes/website'
 import integrationsRoutes from './routes/integrations'
 import signaturesRoutes from './routes/signatures'
@@ -77,6 +77,7 @@ import { ADDIN_VERSION, addinManifest, addinTaskpane, OFFICE_FRAME_HOSTS, OFFICE
 import { legalPage } from './pages/legal'
 import { apiDocsPage } from './pages/api-docs'
 import { demoRoutes } from './routes/demo'
+import { MAX_AUDIO_BYTES } from './services/dictation'
 import { demoGuard, INTERNAL_SEED_TOKEN } from './services/demo'
 
 // Endpoints reachable without a session.
@@ -191,16 +192,22 @@ export function createApp(deps: Deps) {
     await next()
   })
 
-  const uploadLimit = bodyLimit({ maxSize: config.maxUploadBytes + 1024 * 1024 })
+  // 1 MB is left for the form around the file. A refusal names the file's own limit.
+  const fileLimit = (maxBytes: number) => bodyLimit({ maxSize: maxBytes + 1024 * 1024, onError: () => { throw fileTooLarge(maxBytes) } })
+  const uploadLimit = fileLimit(config.maxUploadBytes)
+  const importLimit = fileLimit(IMPORT_MAX_BYTES)
+  const logoLimit = fileLimit(LOGO_MAX_BYTES)
   const jsonLimit = bodyLimit({ maxSize: 3 * 1024 * 1024 })
-  const audioLimit = bodyLimit({ maxSize: 26 * 1024 * 1024 })
-  const mediaLimit = bodyLimit({ maxSize: Math.max(config.maxUploadBytes, config.maxVideoBytes) + 1024 * 1024 })
+  const audioLimit = fileLimit(MAX_AUDIO_BYTES)
+  const mediaLimit = fileLimit(Math.max(config.maxUploadBytes, config.maxVideoBytes))
   app.use('/api/*', async (c, next) => {
     const p = c.req.path
-    const isUpload = p === '/api/documents/upload' || p === '/api/v1/documents/upload' || p === '/api/org/branding/logo' || p === '/api/library/sources' || p === '/api/portal/documents' || p === '/api/import' || p === '/api/import/preview'
+    const isUpload = p === '/api/documents/upload' || p === '/api/v1/documents/upload' || p === '/api/library/sources' || p === '/api/portal/documents'
       // A client's answer to a document request (often a phone photo or a scan) takes the same size limit as any other upload.
       || /^\/api\/portal\/document-requests\/[^/]+\/items\/[^/]+$/.test(p)
     if (p === '/api/website/media') return mediaLimit(c, next)
+    if (p === '/api/org/branding/logo') return logoLimit(c, next)
+    if (p === '/api/import' || p === '/api/import/preview') return importLimit(c, next)
     if (/^\/api\/ai\/cases\/[^/]+\/dictation$/.test(p)) return audioLimit(c, next)
     return (isUpload ? uploadLimit : jsonLimit)(c, next)
   })

@@ -2,7 +2,7 @@ import { fileStore, readFile, storeFile } from '../services/storage'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit, auth, requireRole, type AppEnv, type Ctx } from '../context'
-import { badRequest, forbidden, HttpError, notFound } from '../lib/errors'
+import { badRequest, fileTooLarge, forbidden, HttpError, notFound } from '../lib/errors'
 import { isPlatformAdmin as isPlatformAdminUser } from '../lib/platform-admin'
 import { jsonBody, likePattern, optText, pageSchema, paged, queryParams, updateBody, uuidParam } from '../lib/http'
 import { JURISDICTION_CODES } from '../services/reference'
@@ -153,7 +153,7 @@ libraryRoutes.post('/sources', async (c) => {
   let ocr = false
   let unread: string | null = null
   if (file instanceof File && file.size > 0) {
-    if (file.size > config.maxUploadBytes) throw new HttpError(413, 'file_too_large', 'This file is too large.')
+    if (file.size > config.maxUploadBytes) throw fileTooLarge(config.maxUploadBytes)
     const bytes = new Uint8Array(await file.arrayBuffer())
     const kind = detectKind(bytes, file.name)
     if (!kind) throw new HttpError(415, 'unsupported_file', 'Upload a PDF, Word (.docx) or plain-text file.')

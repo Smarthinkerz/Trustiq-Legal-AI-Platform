@@ -5,7 +5,7 @@ import { navigate, setLeaveGuard } from '../main.js'
 import { conflictItem, withConflictGate } from './conflicts.js'
 import { aiEnabled, can, canManageTeam, readOnly, refLabel, refOptions, store } from '../store.js'
 import {
-  busy, confirmDialog, emptyState, inputField, modal, selectField, showError, spinner, submitButton, textareaField, toast
+  busy, confirmDialog, emptyState, fileTooLarge, inputField, modal, selectField, showError, spinner, submitButton, textareaField, toast
 } from '../ui.js'
 
 const TABS = [
@@ -460,6 +460,7 @@ export async function postEditView(root, ctx) {
     if (rm) rm.hidden = !id
   }
   const setCover = (media) => { coverInput.value = media ? media.id : ''; if (media?.alt && !field('cover_alt').value) field('cover_alt').value = media.alt; dirty = true; showCover() }
+  const mediaTooLarge = (file) => fileTooLarge(file, (file.type.startsWith('video/') ? store.me.limits?.max_video_mb : store.me.limits?.max_upload_mb) || 15)
   const uploadMedia = async (file, extra = {}) => {
     const fd = new FormData()
     fd.set('file', file)
@@ -504,7 +505,7 @@ export async function postEditView(root, ctx) {
         <div class="grid sm:grid-cols-2 gap-3">
           <label class="rounded-lg border border-slate-200 p-4 cursor-pointer hover:bg-slate-50 block">
             <span class="font-semibold text-sm"><i class="fas fa-upload me-1 text-brand-600"></i>${t('media.upload_file')}</span>
-            <span class="block text-xs text-slate-500 mt-1">${t('media.upload_file_hint', { mb: store.me.limits?.max_video_mb || 50 })}</span>
+            <span class="block text-xs text-slate-500 mt-1">${t('media.upload_file_hint', { image_mb: store.me.limits?.max_upload_mb || 15, mb: store.me.limits?.max_video_mb || 50 })}</span>
             <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" data-insert-file />
           </label>
           <button type="button" class="rounded-lg border border-slate-200 p-4 text-start hover:bg-slate-50" data-insert-library>
@@ -543,7 +544,8 @@ export async function postEditView(root, ctx) {
     const caption = () => cleanCaption(m.el.querySelector('[name=caption]').value)
     m.el.querySelector('[data-insert-file]').addEventListener('change', async (e) => {
       const file = e.target.files[0]
-      if (!file) return
+      e.target.value = ''
+      if (!file || mediaTooLarge(file)) return
       const status = m.el.querySelector('[data-insert-status]')
       render(status, html`<span class="text-slate-500"><i class="fas fa-spinner fa-spin me-1"></i>${t('media.uploading')}</span>`)
       try {
@@ -604,7 +606,7 @@ export async function postEditView(root, ctx) {
       'cover-file': async (el) => {
         const file = el.files[0]
         el.value = ''
-        if (!file) return
+        if (!file || mediaTooLarge(file)) return
         try { setCover(await uploadMedia(file, { alt: field('cover_alt').value })); toast(t('media.cover_ready')) } catch (err) { showError(err) }
       }
     },
