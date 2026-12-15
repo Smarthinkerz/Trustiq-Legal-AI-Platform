@@ -2213,6 +2213,7 @@ export default {
   'error.ai_input_too_long': 'النص طويل جداً بالنسبة للذكاء الاصطناعي. اختصره أو قسّم المستند.',
   'error.unsupported_file': 'ارفع ملف PDF أو Word (.docx) أو ملفاً نصياً.',
   'error.file_too_large': 'حجم الملف كبير جداً.',
+  'error.file_too_complex': 'هذا الملف كبير جداً بعد فتحه ولا يمكن قراءته. قسّمه إلى ملفات أصغر وحاول مرة أخرى.',
   'error.unreadable_file': 'تعذّرت قراءة الملف. قد يكون تالفاً أو محمياً بكلمة مرور.',
 
   // Practice platform

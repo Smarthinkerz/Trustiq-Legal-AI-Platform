@@ -1,5 +1,6 @@
 import { HttpError } from '../lib/errors'
 import type { Logger } from '../lib/logger'
+import { FileTooComplexError, readFileText, splitPdf } from './file-worker'
 import { transcribePdf, type AiService, type Completion } from './ai'
 
 export type FileKind = 'pdf' | 'docx' | 'txt'
@@ -34,16 +35,9 @@ function isLikelyText(bytes: Uint8Array) {
 export async function extractText(bytes: Uint8Array, kind: FileKind): Promise<string> {
   try {
     if (kind === 'txt') return new TextDecoder('utf-8').decode(bytes).replace(/^﻿/, '')
-    if (kind === 'docx') {
-      const mammoth = await import('mammoth')
-      const { value } = await mammoth.extractRawText({ buffer: Buffer.from(bytes) })
-      return value
-    }
-    const { extractText: pdfText, getDocumentProxy } = await import('unpdf')
-    const pdf = await getDocumentProxy(new Uint8Array(bytes))
-    const { text } = await pdfText(pdf, { mergePages: false })
-    return text.join('\n\n')
-  } catch {
+    return await readFileText(bytes, kind)
+  } catch (err) {
+    if (err instanceof FileTooComplexError) throw new HttpError(422, 'file_too_complex', 'This file is too large to read once it is opened. Split it into smaller files and try again.')
     throw new HttpError(422, 'unreadable_file', 'The file could not be read. It may be corrupted or password-protected.')
   }
 }
@@ -68,25 +62,7 @@ const OCR_PAGES_PER_CALL = 8
 const MAX_OCR_PAGES = 400
 
 // Splits a PDF into small page batches so long laws are transcribed in full.
-async function pdfBatches(bytes: Uint8Array): Promise<{ from: number; to: number; bytes: Uint8Array }[] | null> {
-  try {
-    const { PDFDocument } = await import('pdf-lib')
-    const src = await PDFDocument.load(bytes, { ignoreEncryption: true })
-    const total = Math.min(src.getPageCount(), MAX_OCR_PAGES)
-    if (total <= OCR_PAGES_PER_CALL) return null
-    const out: { from: number; to: number; bytes: Uint8Array }[] = []
-    for (let from = 0; from < total; from += OCR_PAGES_PER_CALL) {
-      const to = Math.min(from + OCR_PAGES_PER_CALL, total)
-      const part = await PDFDocument.create()
-      const pages = await part.copyPages(src, Array.from({ length: to - from }, (_, i) => from + i))
-      for (const pg of pages) part.addPage(pg)
-      out.push({ from: from + 1, to, bytes: await part.save() })
-    }
-    return out
-  } catch {
-    return null
-  }
-}
+const pdfBatches = (bytes: Uint8Array) => splitPdf(bytes, OCR_PAGES_PER_CALL, MAX_OCR_PAGES).catch(() => null)
 
 export async function extractWithOcr(
   opts: { ai: AiService; log: Logger; onAiUsage?: (c: Completion) => Promise<void>; onProgress?: () => Promise<void> },

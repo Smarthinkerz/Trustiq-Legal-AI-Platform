@@ -10,6 +10,9 @@ export class SpreadsheetError extends Error {}
 
 const MAX_ROWS = 5000
 const MAX_COLS = 60
+// A workbook is compressed: a small file can expand to gigabytes. The parts the importer reads must stay within this.
+const MAX_XLSX_BYTES = 60 * 1024 * 1024
+const tooManyRows = () => new SpreadsheetError(`The sheet has more than ${MAX_ROWS} rows. Split it into smaller files.`)
 
 export function parseSpreadsheet(bytes: Uint8Array, fileName: string): string[][] {
   const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b
@@ -24,7 +27,7 @@ function trimRows(rows: string[][]): string[][] {
   const out = rows
     .map((r) => r.slice(0, MAX_COLS).map((v) => (v ?? '').replace(/ /g, ' ').trim()))
     .filter((r) => r.some((v) => v !== ''))
-  if (out.length > MAX_ROWS + 1) throw new SpreadsheetError(`The sheet has more than ${MAX_ROWS} rows. Split it into smaller files.`)
+  if (out.length > MAX_ROWS + 1) throw tooManyRows()
   return out
 }
 
@@ -70,60 +73,107 @@ export function readCsv(text: string): string[][] {
 
 // ---------------- XLSX ----------------
 
+const codePoint = (n: number) => (n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '')
 const decodeXml = (s: string) => s
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-  .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => codePoint(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (_, d) => codePoint(Number(d)))
   .replace(/&amp;/g, '&')
 
+// Every <tag ...>inner</tag> or <tag .../> in order. Each character is looked at a fixed number of times, so a
+// malformed sheet (thousands of tags that never close) cannot keep the server busy the way a pattern match could.
+function* elements(xml: string, tag: string): Generator<{ attrs: string; inner: string }> {
+  const open = `<${tag}`, close = `</${tag}>`
+  let at = 0
+  while ((at = xml.indexOf(open, at)) !== -1) {
+    const start = at + open.length
+    const next = xml[start]
+    if (next !== '>' && next !== '/' && !/\s/.test(next ?? '')) { at = start; continue }
+    const end = xml.indexOf('>', start)
+    if (end === -1) return
+    if (xml[end - 1] === '/') {
+      yield { attrs: xml.slice(start, end - 1), inner: '' }
+      at = end + 1
+      continue
+    }
+    const stop = xml.indexOf(close, end + 1)
+    if (stop === -1) return
+    yield { attrs: xml.slice(start, end), inner: xml.slice(end + 1, stop) }
+    at = stop + close.length
+  }
+}
+const attr = (attrs: string, name: string) => {
+  for (const m of attrs.slice(0, 2000).matchAll(/([\w:]+)="([^"]*)"/g)) if (m[1] === name) return decodeXml(m[2]!)
+  return undefined
+}
+const first = (xml: string, tag: string) => elements(xml, tag).next().value as { attrs: string; inner: string } | undefined
+
 // Text of a shared string or inline string: the concatenation of its <t> runs.
-const runsText = (xml: string) => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => decodeXml(m[1]!)).join('')
+const runsText = (xml: string) => [...elements(xml, 't')].map((e) => decodeXml(e.inner)).join('')
 
 const colIndex = (ref: string) => {
-  const letters = ref.match(/^[A-Z]+/i)?.[0].toUpperCase() ?? 'A'
   let n = 0
-  for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64)
+  for (const ch of ref.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64)
   return n - 1
 }
 
+const WORKBOOK = 'xl/workbook.xml'
+const RELATIONSHIPS = 'xl/_rels/workbook.xml.rels'
+const SHARED = 'xl/sharedStrings.xml'
+
 function readXlsx(bytes: Uint8Array): string[][] {
-  let files: Record<string, Uint8Array>
-  try {
-    files = unzipSync(bytes, { filter: (f) => f.name.startsWith('xl/') && f.name.endsWith('.xml') && f.originalSize < 50 * 1024 * 1024 })
-  } catch {
-    throw new SpreadsheetError('The file could not be opened as an Excel workbook.')
+  const unzip = (wanted: (name: string) => boolean) => {
+    let total = 0
+    let tooBig = false
+    let files: Record<string, Uint8Array>
+    try {
+      files = unzipSync(bytes, {
+        filter: (f) => {
+          if (tooBig || !wanted(f.name)) return false
+          total += f.originalSize
+          tooBig = total > MAX_XLSX_BYTES
+          return !tooBig
+        }
+      })
+    } catch {
+      throw new SpreadsheetError('The file could not be opened as an Excel workbook.')
+    }
+    if (tooBig) throw new SpreadsheetError('The workbook is too large to read once it is opened. Split it into smaller files.')
+    return files
   }
-  const text = (name: string) => (files[name] ? strFromU8(files[name]!) : '')
+  const names: string[] = []
+  const index = unzip((n) => { names.push(n); return n === WORKBOOK || n === RELATIONSHIPS })
+  const text = (files: Record<string, Uint8Array>, name: string) => (files[name] ? strFromU8(files[name]!) : '')
   // The first sheet in workbook order, resolved through the workbook relationships.
-  const workbook = text('xl/workbook.xml')
-  const rels = text('xl/_rels/workbook.xml.rels')
-  const firstRid = workbook.match(/<sheet\b[^>]*\br:id="([^"]+)"/)?.[1]
-  let target = firstRid ? rels.match(new RegExp(`<Relationship\\b[^>]*Id="${firstRid}"[^>]*Target="([^"]+)"`))?.[1]
-    ?? rels.match(new RegExp(`<Relationship\\b[^>]*Target="([^"]+)"[^>]*Id="${firstRid}"`))?.[1] : undefined
+  const sheet = first(text(index, WORKBOOK), 'sheet')
+  const rid = sheet && attr(sheet.attrs, 'r:id')
+  let target: string | undefined
+  if (rid) for (const r of elements(text(index, RELATIONSHIPS), 'Relationship')) if (attr(r.attrs, 'Id') === rid) { target = attr(r.attrs, 'Target'); break }
   if (target) target = target.startsWith('/') ? target.slice(1) : `xl/${target.replace(/^\.\//, '')}`
-  const sheetName = target && files[target] ? target : Object.keys(files).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()[0]
+  const sheetName = target && names.includes(target) ? target : names.filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()[0]
   if (!sheetName) throw new SpreadsheetError('The workbook has no worksheet.')
-  const shared = [...text('xl/sharedStrings.xml').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => runsText(m[1]!))
+  const files = unzip((n) => n === sheetName || n === SHARED)
+  const shared = [...elements(text(files, SHARED), 'si')].map((e) => runsText(e.inner))
   const rows: string[][] = []
-  for (const r of text(sheetName).matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  for (const r of elements(text(files, sheetName), 'row')) {
     const row: string[] = []
-    for (const c of r[1]!.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const attrs = c[1]!
-      const inner = c[2] ?? ''
-      const ref = attrs.match(/\br="([A-Z]+)\d+"/i)?.[1]
+    for (const c of elements(r.inner, 'c')) {
+      const ref = attr(c.attrs, 'r')?.match(/^([A-Z]{1,3})\d+$/i)?.[1]
       const idx = ref ? colIndex(ref) : row.length
       if (idx >= MAX_COLS) continue
-      const type = attrs.match(/\bt="([^"]+)"/)?.[1]
-      const v = inner.match(/<v>([\s\S]*?)<\/v>/)?.[1]
+      const type = attr(c.attrs, 't')
+      const v = first(c.inner, 'v')?.inner
       let value = ''
       if (type === 's') value = shared[Number(v)] ?? ''
-      else if (type === 'inlineStr') value = runsText(inner)
+      else if (type === 'inlineStr') value = runsText(c.inner)
       else if (type === 'b') value = v === '1' ? 'TRUE' : 'FALSE'
       else value = v != null ? decodeXml(v) : ''
       while (row.length < idx) row.push('')
       row[idx] = value
     }
-    rows.push(row)
+    // Formatted but empty rows below the data are common and do not count.
+    if (row.some((v) => v.trim() !== '')) rows.push(row)
+    if (rows.length > MAX_ROWS + 1) throw tooManyRows()
   }
   return rows
 }
