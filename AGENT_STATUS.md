@@ -2,7 +2,41 @@
 
 ## Run 2026-12-15 (Muscat, UTC+4)
 - Started: 2026-12-15 05:21 Muscat
-- State: RUNNING
+- Finished: 2026-12-15 06:05 Muscat
+- State: FINISHED
+
+### Audited
+- No new instructions from Fathi on GitHub, no open pull requests or new issues at start.
+- Baseline on main c8afd20: npm ci, typecheck clean, CSS build ok, npm audit 0 (production deps); PGlite 129 files, 594 passed, 18 PostgreSQL only skipped. No lint script in the repo.
+- Theme (next step 3): per firm counters and sequences. No duplicate risk: case, invoice and client funds receipt numbers come from an atomic counter update on the firm row; originals receipts (per firm) and corporate resolution numbers (per company) take an advisory lock before max plus one. Observation only: deleting the newest original (owner or admin) lets the next original reuse its receipt number; this keeps the series without gaps, so left as is (see Needs Fathi if a printed receipt number must never repeat).
+- Theme (next step 4): client portal. Every portal route is scoped to the signed in contact's own client; removing a contact deactivates it and deletes its sessions, and every request re-checks deactivation; deleting a client removes its portal users. Archived clients keep portal access (left as is: a past client may still need invoices and statements; see Needs Fathi).
+- Gap found and fixed (#201): a client answering a document request in the portal was limited to 3 MB (the JSON body limit) instead of MAX_UPLOAD_MB (15 MB by default), so ordinary phone photos and scans were refused with "too large".
+
+### Fixed and merged (merge commit, code only, CI green)
+- #201 Document request answers from the portal take the normal upload size limit (src/app.ts). New test/request-upload-size.test.ts (2 tests; the 4 MB photo test fails on old main). PR CI success; merged as 0b5c6a6; main CI success.
+- No migrations, no environment variables, nothing payment related.
+
+### Verified live
+- NOT verified. app.trustiqlegal.com and trustiqlegal.com still unreachable from this environment. Latest GitHub deployment record is still 2026-10-19; this merge triggered no deployment.
+
+### Open pull requests
+- None.
+
+### Needs Fathi
+- Hosting: Railway production still appears stopped (no deployment since 2026-10-19), and both domains are unreachable. Decide whether to restore Railway or move hosting. Not touched.
+- New, low priority: should archiving a client end its portal access? Today archived clients can still sign in to the portal.
+- New, low priority: should a deleted original's receipt number ever be reused? Today the next original can take it.
+- Session idle limit, re-inviting removed portal contacts, empty value marker, renewal reminders retry fix and remaining subscription and invoice dash changes, payments adjacent atomicity review: all still open as in the 2026-12-14 fourth run.
+- All other open items from the 2026-12-06 fourth run still stand.
+
+### Next steps for the next run
+1. Main CI was green on 0b5c6a6; start from there.
+2. Re-check app.trustiqlegal.com and the Railway deployment; if back, verify /health, /ready, /, /app, a portal upload of a 5 MB photo for a document request, Settings team, signed in devices, two factor sign in, a password reset, an enquiry and a signature.
+3. Next audit theme: every other route that reads files or large bodies (staff document request review, KYC, signatures, website media, dictation, WhatsApp media) checked against its body limit and the limit stated in the UI and help.
+4. Then: portal UI messages for refused uploads (too large, wrong type) in English and Arabic.
+5. Apply Fathi's answers (idle limit, re-inviting removed portal contacts, archived client portal access, empty value marker, retry fix, dashes) once given.
+6. Funds isolation tests (payments adjacent: tests only, leave for Fathi).
+7. Clean up stale remote branches (sandbox/*, railway/*, merged agent/*) only if Fathi approves.
 
 ## Run 2026-12-14 fourth run (Muscat, UTC+4)
 - Started: 2026-12-14 23:22 Muscat
