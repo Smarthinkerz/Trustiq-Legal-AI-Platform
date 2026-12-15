@@ -2213,6 +2213,7 @@ export default {
   'error.ai_input_too_long': 'This text is too long for the AI. Shorten it or split the document.',
   'error.unsupported_file': 'Upload a PDF, Word (.docx) or plain-text file.',
   'error.file_too_large': 'This file is too large.',
+  'error.file_too_complex': 'This file is too large to read once it is opened. Split it into smaller files and try again.',
   'error.unreadable_file': 'The file could not be read. It may be corrupted or password-protected.',
 
   // Practice platform

@@ -168,7 +168,7 @@ To run several instances behind a load balancer, set `RATE_LIMIT_STORE=db` on al
 - HttpOnly, SameSite=Lax, Secure (in production) session cookies backed by revocable DB sessions; password changes and resets revoke other sessions
 - Signed in devices: Settings, Profile lists each active session (browser, system, IP address, last activity) and lets the user sign out one device or every other device (`GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id`, `POST /api/auth/sessions/sign-out-others`)
 - Strict Content-Security-Policy (no inline scripts, no third-party script origins); Font Awesome and CSS are self-hosted
-- Cross-origin state-changing requests rejected; request body size limits; uploads validated by content signature, not file extension
+- Cross-origin state-changing requests rejected; request body size limits; uploads validated by content signature, not file extension; Word and PDF files are read in a worker thread with a memory and time limit, and Excel workbooks are limited by their expanded size, so one crafted file cannot stop the server
 - Every query is scoped to the caller's organization, and tenant isolation is covered by tests
 - AI prompts fence user documents and library passages as data and instruct the model not to invent citations; only sources the answer actually cites are shown; output is marked as requiring lawyer review
 - API keys are shown once and stored as SHA-256 hashes; they act as their creator (capped to read-only when chosen), stop working if the creator is removed, are limited to 120 requests/min each, never accept browser cookies, and every change made with one is audit-logged with the key name
